@@ -7,8 +7,9 @@ public static class ReportEndpoints
 {
     public static void MapReportEndpoints(this IEndpointRouteBuilder app)
     {
-        app.MapGet("/api/v1/dashboard", async (ReportingService reports, CancellationToken ct) =>
-            Results.Ok(await reports.GetDashboardAsync(ct)))
+        app.MapGet("/api/v1/dashboard", async (DateTime? from, DateTime? to, ReportingService reports,
+            CancellationToken ct) =>
+            Results.Ok(await reports.GetDashboardAsync(from, to, ct)))
             .WithTags("Dashboard").RequireAuthorization("Member");
 
         var reports = app.MapGroup("/api/v1/reports").WithTags("Reports");
@@ -24,6 +25,29 @@ public static class ReportEndpoints
 
         reports.MapGet("/customers", async (DateTime? from, DateTime? to, ReportingService service, CancellationToken ct) =>
             Results.Ok(await service.GetCustomerReportAsync(from, to, ct))).RequireAuthorization("Member");
+
+        // Owner-only unless the "Profit & loss" module is granted (spec §14).
+        reports.MapGet("/profit-loss", async (string? period, DateTime? from, DateTime? to,
+            ProfitAndLossService service, CancellationToken ct) =>
+            Results.Ok(await service.GetReportAsync(period ?? "day", from, to, ct)))
+            .RequireAuthorization("Member");
+
+        reports.MapGet("/product-profit", async (DateTime? from, DateTime? to, int? take,
+            ProfitAndLossService service, CancellationToken ct) =>
+            Results.Ok(await service.GetProductProfitAsync(from, to, take ?? 50, ct)))
+            .RequireAuthorization("Member");
+
+        reports.MapGet("/all-ledgers", async (string? search, ManagementReportService service,
+            CancellationToken ct) =>
+            Results.Ok(await service.GetAllLedgersAsync(search, ct))).RequireAuthorization("Member");
+
+        reports.MapGet("/receipts-payments", async (DateTime? from, DateTime? to,
+            ManagementReportService service, CancellationToken ct) =>
+            Results.Ok(await service.GetReceiptsPaymentsAsync(from, to, ct)))
+            .RequireAuthorization("Member");
+
+        reports.MapGet("/balance", async (ManagementReportService service, CancellationToken ct) =>
+            Results.Ok(await service.GetBalanceStatementAsync(ct))).RequireAuthorization("Member");
 
         reports.MapGet("/export", async (string? type, DateTime? from, DateTime? to,
             ReportingService service, CancellationToken ct) =>

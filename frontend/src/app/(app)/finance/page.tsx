@@ -5,7 +5,18 @@ import { useEffect, useMemo, useState } from "react";
 import { api, query, type Paged } from "@/lib/api";
 import { errorMessage, useApi, useDebounced } from "@/lib/hooks";
 import { downloadCsvRows } from "@/lib/csv";
-import type { Expense, FinanceSummary, OrderListItem, Payment, PurchaseOrderListItem, Refund } from "@/lib/types";
+import type {
+  Expense,
+  ExpenseCategory,
+  ExpenseSummary,
+  FinanceSummary,
+  OrderListItem,
+  Payment,
+  ProductProfitRow,
+  ProfitLossReport,
+  PurchaseOrderListItem,
+  Refund,
+} from "@/lib/types";
 import { currency, date, dateTime } from "@/lib/format";
 import { BarChart, CHART_COLORS, Donut } from "@/components/charts";
 import { Icon } from "@/components/icons";
@@ -63,6 +74,15 @@ export default function FinancePage() {
   );
   const refunds = useApi<Refund[]>("/api/v1/refunds");
   const expenses = useApi<Expense[]>("/api/v1/expenses");
+  const expenseCategories = useApi<ExpenseCategory[]>("/api/v1/expense-categories");
+  const [expensePeriod, setExpensePeriod] = useState("day");
+  const expenseSummary = useApi<ExpenseSummary>(`/api/v1/expenses/summary?period=${expensePeriod}`);
+  const [profitPeriod, setProfitPeriod] = useState("day");
+  const rangeQuery = `${from ? `&from=${from}` : ""}${to ? `&to=${to}` : ""}`;
+  const profitReport = useApi<ProfitLossReport>(
+    `/api/v1/reports/profit-loss?period=${profitPeriod}${rangeQuery}`,
+  );
+  const productProfit = useApi<ProductProfitRow[]>(`/api/v1/reports/product-profit?take=50${rangeQuery}`);
   const orders = useApi<Paged<OrderListItem>>("/api/v1/orders?pageSize=200");
   const purchaseOrders = useApi<Paged<PurchaseOrderListItem>>("/api/v1/purchase-orders?pageSize=200");
   const [selectedPayment, setSelectedPayment] = useState<Payment | null>(null);
@@ -95,9 +115,21 @@ export default function FinancePage() {
   const [expenseDelete, setExpenseDelete] = useState<Expense | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
 
+  const [catOpen, setCatOpen] = useState(false);
+  const [catName, setCatName] = useState("");
+  const [catBusy, setCatBusy] = useState(false);
+  const [catDelete, setCatDelete] = useState<ExpenseCategory | null>(null);
+
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, method, from, to]);
+
+  useEffect(() => {
+    const active = (expenseCategories.data ?? []).filter((c) => c.isActive);
+    if (active.length > 0 && !active.some((c) => c.name === expenseForm.category))
+      setExpenseForm((prev) => ({ ...prev, category: active[0].name }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expenseCategories.data]);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -204,7 +236,7 @@ export default function FinancePage() {
           reference: expenseForm.reference || null,
         },
       });
-      await Promise.all([summary.reload(), expenses.reload()]);
+      await Promise.all([summary.reload(), expenses.reload(), expenseSummary.reload(), expenseCategories.reload()]);
       push({ title: "Expense added" });
       setExpenseOpen(false);
       setExpenseForm({
@@ -222,12 +254,46 @@ export default function FinancePage() {
     }
   }
 
+  async function addCategory() {
+    const name = catName.trim();
+    if (!name) {
+      push({ tone: "error", title: "Enter a category name" });
+      return;
+    }
+    setCatBusy(true);
+    try {
+      await api("/api/v1/expense-categories", {
+        method: "POST",
+        body: { name, code: null, isActive: true, sortOrder: (expenseCategories.data?.length ?? 0) + 1 },
+      });
+      await expenseCategories.reload();
+      setCatName("");
+      push({ title: `Category "${name}" added` });
+    } catch (cause) {
+      push({ tone: "error", title: "Could not add category", description: errorMessage(cause) });
+    } finally {
+      setCatBusy(false);
+    }
+  }
+
+  async function removeCategory() {
+    if (!catDelete) return;
+    try {
+      await api(`/api/v1/expense-categories/${catDelete.id}`, { method: "DELETE" });
+      await expenseCategories.reload();
+      push({ title: `Category "${catDelete.name}" removed` });
+      setCatDelete(null);
+    } catch (cause) {
+      push({ tone: "error", title: "Could not remove category", description: errorMessage(cause) });
+    }
+  }
+
   async function deleteExpense() {
     if (!expenseDelete) return;
     setDeleteBusy(true);
     try {
       await api(`/api/v1/expenses/${expenseDelete.id}`, { method: "DELETE" });
-      await Promise.all([summary.reload(), expenses.reload()]);
+      await Promise.all([summary.reload(), expenses.reload(), expenseSummary.reload(), expenseCategories.reload()]);
       push({ title: "Expense deleted" });
       setExpenseDelete(null);
     } catch (cause) {
@@ -273,15 +339,14 @@ export default function FinancePage() {
   const stats = summary.data;
   const statCards = [
     { label: "Revenue", value: stats?.revenue ?? 0, hint: "Payments received", accent: "text-ink", icon: "wallet" as const },
-    { label: "Refunds", value: stats?.refunds ?? 0, hint: "Returned to customers", accent: "text-violet-700", icon: "refresh" as const },
-    { label: "Expenses", value: stats?.expenses ?? 0, hint: "Recorded operating costs", accent: "text-rose-600", icon: "receipt" as const },
+    { label: "Refunds", value: stats?.refunds ?? 0, hint: "Returned to customers", accent: "text-sky-700", icon: "refresh" as const },
+    { label: "Expenses", value: stats?.expenses ?? 0, hint: "Recorded operating costs", accent: "text-rose-700", icon: "receipt" as const },
     { label: "Net revenue", value: stats?.netRevenue ?? 0, hint: "Revenue less refunds and expenses", accent: "text-emerald-700", icon: "chart" as const },
   ];
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Operations"
         title="Finance"
         description="Cash collected, refunds, operating expenses, receivables and supplier payables — all in the workspace currency."
       >
@@ -345,11 +410,11 @@ export default function FinancePage() {
         {statCards.map((stat) => (
           <Card key={stat.label} className="px-4 py-3.5">
             <div className="flex items-start justify-between">
-              <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
-              <Icon name={stat.icon} size={14} className="text-[#b6b9ae]" />
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+              <Icon name={stat.icon} size={14} className="text-muted" />
             </div>
             <p className={cn("num mt-1 text-xl font-semibold leading-none", stat.accent)}>{currency(stat.value)}</p>
-            <p className="mt-1 text-[10px] text-muted">{stat.hint}</p>
+            <p className="mt-1 text-[12px] text-muted">{stat.hint}</p>
           </Card>
         ))}
       </div>
@@ -360,12 +425,12 @@ export default function FinancePage() {
             title="Daily cash flow"
             description="Revenue compared with recorded expenses"
             action={
-              <div className="flex items-center gap-2 text-[10.5px] text-muted">
+              <div className="flex items-center gap-2 text-[12px] text-muted">
                 <span className="flex items-center gap-1">
                   <span className="h-2 w-2 rounded-sm bg-brand" /> Revenue
                 </span>
                 <span className="flex items-center gap-1">
-                  <span className="h-2 w-2 rounded-sm bg-[#d8d5c8]" /> Expenses
+                  <span className="h-2 w-2 rounded-sm bg-line-strong" /> Expenses
                 </span>
               </div>
             }
@@ -394,12 +459,12 @@ export default function FinancePage() {
             )}
           </div>
           <div className="grid grid-cols-2 gap-2 border-t border-line p-4">
-            <div className="rounded-lg bg-[#faf9f5] px-3 py-2.5">
-              <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Receivables</p>
+            <div className="rounded-lg bg-surface-hover px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-muted">Receivables</p>
               <p className="num mt-1 text-[14px] font-semibold">{currency(stats?.receivables ?? 0)}</p>
             </div>
-            <div className="rounded-lg bg-[#faf9f5] px-3 py-2.5">
-              <p className="text-[10px] uppercase tracking-[0.08em] text-muted">Payables</p>
+            <div className="rounded-lg bg-surface-hover px-3 py-2.5">
+              <p className="text-[11px] uppercase tracking-[0.08em] text-muted">Payables</p>
               <p className="num mt-1 text-[14px] font-semibold">{currency(stats?.payables ?? 0)}</p>
             </div>
           </div>
@@ -415,6 +480,7 @@ export default function FinancePage() {
               { value: "payments", label: "Payments", count: payments.data?.totalCount ?? 0 },
               { value: "refunds", label: "Refunds", count: refunds.data?.length ?? 0 },
               { value: "expenses", label: "Expenses", count: expenses.data?.length ?? 0 },
+              { value: "profit", label: "Profit & loss", count: profitReport.data?.orders ?? 0 },
               { value: "balances", label: "Receivables & Payables", count: receivableOrders.length + payablePOs.length },
             ]}
           />
@@ -423,15 +489,15 @@ export default function FinancePage() {
               type="date"
               value={from}
               onChange={(event) => setFrom(event.target.value)}
-              className="h-8 w-[138px] text-[11px]"
+              className="h-8 w-[138px] text-[12px]"
               aria-label="From date"
             />
-            <span className="text-[10px] text-muted">to</span>
+            <span className="text-[12px] text-muted">to</span>
             <Input
               type="date"
               value={to}
               onChange={(event) => setTo(event.target.value)}
-              className="h-8 w-[138px] text-[11px]"
+              className="h-8 w-[138px] text-[12px]"
               aria-label="To date"
             />
             {(from || to) && (
@@ -491,16 +557,16 @@ export default function FinancePage() {
                 <tbody>
                   {payments.data.items.map((payment) => (
                     <TR key={payment.id} onClick={() => setSelectedPayment(payment)}>
-                      <TD className="whitespace-nowrap text-[11px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
+                      <TD className="whitespace-nowrap text-[12px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
                       <TD className="font-mono text-[11px] text-ink-soft">{payment.orderNumber ?? "—"}</TD>
-                      <TD className="max-w-[160px] truncate text-[11.5px]">{payment.customerName ?? "Walk-in"}</TD>
+                      <TD className="max-w-[160px] truncate text-[12px]">{payment.customerName ?? "Walk-in"}</TD>
                       <TD>
                         <Badge tone={payment.direction === "Incoming" ? "emerald" : "amber"}>
                           {payment.direction}
                         </Badge>
                       </TD>
-                      <TD className="text-[11.5px] capitalize text-ink-soft">{payment.method}</TD>
-                      <TD className="max-w-[130px] truncate font-mono text-[10.5px] text-muted">
+                      <TD className="text-[12px] capitalize text-ink-soft">{payment.method}</TD>
+                      <TD className="max-w-[130px] truncate font-mono text-[11px] text-muted">
                         {payment.reference ?? "—"}
                       </TD>
                       <TD>
@@ -564,13 +630,13 @@ export default function FinancePage() {
               <tbody>
                 {(refunds.data ?? []).map((refund) => (
                   <TR key={refund.id}>
-                    <TD className="font-mono text-[11.5px] font-medium">{refund.orderNumber}</TD>
-                    <TD className="max-w-[280px] truncate text-[11.5px] text-ink-soft">{refund.reason}</TD>
+                    <TD className="font-mono text-[12px] font-medium">{refund.orderNumber}</TD>
+                    <TD className="max-w-[280px] truncate text-[12px] text-ink-soft">{refund.reason}</TD>
                     <TD>
                       <StatusBadge status={refund.status} />
                     </TD>
-                    <TD className="text-[11px] text-muted">{dateTime(refund.processedAtUtc)}</TD>
-                    <TD align="right" className="num text-[12.5px] font-medium text-violet-700">
+                    <TD className="text-[12px] text-muted">{dateTime(refund.processedAtUtc)}</TD>
+                    <TD align="right" className="num text-[12.5px] font-medium text-sky-700">
                       {currency(refund.amount)}
                     </TD>
                   </TR>
@@ -582,12 +648,67 @@ export default function FinancePage() {
 
         {tab === "expenses" && (
           <>
-            <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <p className="text-[11px] text-muted">Expenses are manual operating costs and reduce net revenue.</p>
-              <Button variant="secondary" size="sm" icon="plus" onClick={() => setExpenseOpen(true)}>
-                Add expense
-              </Button>
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-4 py-3">
+              <p className="text-[12px] text-muted">Expenses are manual operating costs and reduce net revenue.</p>
+              <div className="flex items-center gap-2">
+                <Select
+                  value={expensePeriod}
+                  onChange={(event) => setExpensePeriod(event.target.value)}
+                  className="h-8 w-[130px] text-xs"
+                  aria-label="Expense summary period"
+                >
+                  <option value="day">Daily</option>
+                  <option value="month">Monthly</option>
+                  <option value="year">Yearly</option>
+                </Select>
+                <Button variant="secondary" size="sm" icon="sliders" onClick={() => setCatOpen(true)}>
+                  Categories
+                </Button>
+                <Button variant="secondary" size="sm" icon="plus" onClick={() => setExpenseOpen(true)}>
+                  Add expense
+                </Button>
+              </div>
             </div>
+
+            {expenseSummary.loading ? (
+              <div className="border-b border-line px-4 py-3"><Skeleton className="h-16 w-full" /></div>
+            ) : expenseSummary.error ? null : (
+              <div className="border-b border-line px-4 py-3">
+                <div className="flex flex-wrap items-baseline gap-x-6 gap-y-2">
+                  <div>
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                      Total ({expensePeriod === "day" ? "last 30 days" : expensePeriod === "month" ? "last 30 days" : "this range"})
+                    </p>
+                    <p className="num text-lg font-semibold text-rose-700">{currency(expenseSummary.data?.total ?? 0)}</p>
+                  </div>
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    {(expenseSummary.data?.byCategory ?? []).slice(0, 6).map((bucket) => (
+                      <p key={bucket.period} className="text-[12px] text-ink-soft">
+                        <span className="capitalize">{bucket.period}</span>{" "}
+                        <span className="num font-medium">{currency(bucket.total)}</span>
+                      </p>
+                    ))}
+                  </div>
+                </div>
+                {(expenseSummary.data?.byPeriod.length ?? 0) > 0 && (
+                  <div className="mt-3 flex h-14 items-end gap-1">
+                    {(() => {
+                      const buckets = expenseSummary.data?.byPeriod ?? [];
+                      const max = Math.max(...buckets.map((b) => b.total), 1);
+                      return buckets.map((bucket) => (
+                        <div
+                          key={bucket.period}
+                          className="group relative min-w-[6px] flex-1 rounded-t bg-rose-200 transition-colors hover:bg-rose-400"
+                          style={{ height: `${Math.max(6, (bucket.total / max) * 100)}%` }}
+                          title={`${bucket.period}: ${currency(bucket.total)} (${bucket.count})`}
+                        />
+                      ));
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
             {expenses.loading ? (
               <TableSkeleton rows={6} columns={5} />
             ) : expenses.error ? (
@@ -618,12 +739,12 @@ export default function FinancePage() {
                 <tbody>
                   {(expenses.data ?? []).map((expense) => (
                     <TR key={expense.id}>
-                      <TD className="whitespace-nowrap text-[11px] text-muted">{date(expense.paidAtUtc)}</TD>
+                      <TD className="whitespace-nowrap text-[12px] text-muted">{date(expense.paidAtUtc)}</TD>
                       <TD>
                         <Badge tone="zinc">{expense.category}</Badge>
                       </TD>
-                      <TD className="max-w-[280px] truncate text-[11.5px]">{expense.description}</TD>
-                      <TD className="text-[11.5px] capitalize text-ink-soft">{expense.method}</TD>
+                      <TD className="max-w-[280px] truncate text-[12px]">{expense.description}</TD>
+                      <TD className="text-[12px] capitalize text-ink-soft">{expense.method}</TD>
                       <TD align="right" className="num text-[12.5px] font-medium">
                         {currency(expense.amount)}
                       </TD>
@@ -632,7 +753,7 @@ export default function FinancePage() {
                           type="button"
                           aria-label={`Delete ${expense.description}`}
                           onClick={() => setExpenseDelete(expense)}
-                          className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                          className="ml-auto flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Icon name="trash" size={14} />
                         </button>
@@ -644,13 +765,184 @@ export default function FinancePage() {
             )}
           </>
         )}
+
+        {tab === "profit" && (
+          <>
+            {profitReport.error?.status === 403 ? (
+              <EmptyState
+                icon="lock"
+                title="Profit & loss is owner-only"
+                description="Landed cost and profit reports stay hidden until an admin grants the “Profit & loss” module under Ledger → Role permissions."
+              />
+            ) : profitReport.loading ? (
+              <TableSkeleton rows={5} columns={7} />
+            ) : profitReport.error ? (
+              <ErrorState message={profitReport.error.message} onRetry={profitReport.reload} />
+            ) : profitReport.data ? (
+              <>
+                <div className="grid gap-3 border-b border-line p-3.5 sm:grid-cols-2 xl:grid-cols-3">
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Sales (ex tax, net of refunds)</p>
+                    <p className="num mt-1 text-lg font-semibold">{currency(profitReport.data.sales)}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">
+                      {profitReport.data.orders} order{profitReport.data.orders === 1 ? "" : "s"} ·{" "}
+                      {profitReport.data.units} unit{profitReport.data.units === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">COGS (batch landed cost)</p>
+                    <p className="num mt-1 text-lg font-semibold">{currency(profitReport.data.cogs)}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">Frozen at sale — late freight never recomputes sold units</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Gross profit</p>
+                    <p className={`num mt-1 text-lg font-semibold ${profitReport.data.grossProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                      {currency(profitReport.data.grossProfit)}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-muted">{profitReport.data.grossMarginPct}% gross margin</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Operating expenses</p>
+                    <p className="num mt-1 text-lg font-semibold text-rose-700">{currency(profitReport.data.expenses)}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">Rent, salary, utilities and other recorded costs</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Net profit</p>
+                    <p className={`num mt-1 text-lg font-semibold ${profitReport.data.netProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                      {currency(profitReport.data.netProfit)}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-muted">{profitReport.data.netMarginPct}% net margin</p>
+                  </div>
+                  <div className="rounded-lg border border-line bg-surface-hover px-3 py-2.5">
+                    <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Range</p>
+                    <p className="mt-1 text-[13px] font-semibold">
+                      {date(profitReport.data.fromUtc)} → {date(profitReport.data.toUtc)}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-muted">Change the date filters above to widen the range</p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line p-3.5">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                    {profitPeriod === "day" ? "Daily" : profitPeriod === "month" ? "Monthly" : "Yearly"} expense &amp; profit
+                  </p>
+                  <Select
+                    value={profitPeriod}
+                    onChange={(event) => setProfitPeriod(event.target.value)}
+                    className="h-8 w-[130px] text-xs"
+                    aria-label="Profit and loss period"
+                  >
+                    <option value="day">Daily</option>
+                    <option value="month">Monthly</option>
+                    <option value="year">Yearly</option>
+                  </Select>
+                </div>
+
+                {profitReport.data.rows.length === 0 ? (
+                  <EmptyState
+                    icon="chart"
+                    title="Nothing to report yet"
+                    description="Confirm orders or record expenses in this range to see profit and loss here."
+                  />
+                ) : (
+                  <Table className="min-w-[760px]">
+                    <THead>
+                      <tr>
+                        <TH>Period</TH>
+                        <TH align="right">Orders</TH>
+                        <TH align="right">Units</TH>
+                        <TH align="right">Sales</TH>
+                        <TH align="right">COGS</TH>
+                        <TH align="right">Gross profit</TH>
+                        <TH align="right">Expenses</TH>
+                        <TH align="right">Net profit</TH>
+                      </tr>
+                    </THead>
+                    <tbody>
+                      {profitReport.data.rows.map((row) => (
+                        <TR key={row.period}>
+                          <TD className="num text-[12.5px] font-medium">{row.period}</TD>
+                          <TD align="right" className="num text-[12px]">{row.orders}</TD>
+                          <TD align="right" className="num text-[12px]">{row.units}</TD>
+                          <TD align="right" className="num text-[12.5px]">{currency(row.sales)}</TD>
+                          <TD align="right" className="num text-[12.5px] text-ink-soft">{currency(row.cogs)}</TD>
+                          <TD align="right" className={`num text-[12.5px] ${row.grossProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                            {currency(row.grossProfit)}
+                          </TD>
+                          <TD align="right" className="num text-[12.5px] text-rose-700">{currency(row.expenses)}</TD>
+                          <TD align="right" className={`num text-[12.5px] font-semibold ${row.netProfit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                            {currency(row.netProfit)}
+                          </TD>
+                        </TR>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+
+                <div className="border-t border-line">
+                  <p className="px-3.5 pt-3.5 text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+                    Profit per product &amp; sold unit
+                  </p>
+                </div>
+                {productProfit.loading ? (
+                  <TableSkeleton rows={5} columns={8} />
+                ) : productProfit.error ? (
+                  <ErrorState message={productProfit.error.message} onRetry={productProfit.reload} />
+                ) : (productProfit.data?.length ?? 0) === 0 ? (
+                  <p className="px-3.5 py-6 text-sm text-muted">No product sales in this range.</p>
+                ) : (
+                  <Table className="min-w-[880px]">
+                    <THead>
+                      <tr>
+                        <TH>Product</TH>
+                        <TH align="right">Units</TH>
+                        <TH align="right">Selling price</TH>
+                        <TH align="right">Revenue</TH>
+                        <TH align="right">COGS</TH>
+                        <TH align="right">Profit</TH>
+                        <TH align="right">Profit / unit</TH>
+                        <TH align="right">Margin</TH>
+                      </tr>
+                    </THead>
+                    <tbody>
+                      {(productProfit.data ?? []).map((row) => (
+                        <TR key={row.variantId}>
+                          <TD className="max-w-[240px] truncate text-[12.5px]">
+                            {row.productName}
+                            <span className="ml-1.5 font-mono text-[11px] text-muted">{row.sku}</span>
+                          </TD>
+                          <TD align="right" className="num text-[12px]">{row.unitsSold}</TD>
+                          <TD align="right" className="num text-[12px] text-ink-soft">{currency(row.price)}</TD>
+                          <TD align="right" className="num text-[12.5px]">{currency(row.revenue)}</TD>
+                          <TD align="right" className="num text-[12.5px] text-ink-soft">{currency(row.cogs)}</TD>
+                          <TD align="right" className={`num text-[12.5px] font-semibold ${row.profit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                            {currency(row.profit)}
+                          </TD>
+                          <TD align="right" className={`num text-[12px] ${row.profitPerUnit >= 0 ? "text-emerald-700" : "text-rose-700"}`}>
+                            {currency(row.profitPerUnit)}
+                          </TD>
+                          <TD align="right">
+                            <Badge tone={row.marginPct >= 20 ? "emerald" : row.marginPct >= 0 ? "amber" : "rose"}>
+                              {row.marginPct}%
+                            </Badge>
+                          </TD>
+                        </TR>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </>
+            ) : null}
+          </>
+        )}
+
         {tab === "balances" && (
           <div className="grid gap-5 p-4 lg:grid-cols-2">
-            <div className="rounded-xl border border-line bg-[#faf9f5] p-4">
+            <div className="rounded-xl border border-line bg-surface-hover p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold text-ink">Customer receivables</p>
-                  <p className="text-[11px] text-muted">Unpaid or partially paid orders</p>
+                  <p className="text-[12px] text-muted">Unpaid or partially paid orders</p>
                 </div>
                 <Badge tone="amber">{receivableOrders.length}</Badge>
               </div>
@@ -664,7 +956,7 @@ export default function FinancePage() {
                         <Link href={`/orders/${order.id}`} className="font-mono font-medium text-brand hover:underline">
                           {order.orderNumber}
                         </Link>
-                        <p className="truncate text-[11px] text-muted">{order.customerName}</p>
+                        <p className="truncate text-[12px] text-muted">{order.customerName}</p>
                       </div>
                       <div className="flex items-center gap-2">
                         <StatusBadge status={order.paymentStatus} dot={false} />
@@ -676,13 +968,13 @@ export default function FinancePage() {
               )}
             </div>
 
-            <div className="rounded-xl border border-line bg-[#faf9f5] p-4">
+            <div className="rounded-xl border border-line bg-surface-hover p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-semibold text-ink">Supplier payables</p>
-                  <p className="text-[11px] text-muted">Purchase orders with balance owed</p>
+                  <p className="text-[12px] text-muted">Purchase orders with balance owed</p>
                 </div>
-                <Link href="/purchasing" className="text-[11px] font-medium text-brand hover:underline">
+                <Link href="/purchasing" className="text-[12px] font-medium text-brand hover:underline">
                   Manage in Purchasing
                 </Link>
               </div>
@@ -694,11 +986,11 @@ export default function FinancePage() {
                     <div key={po.id} className="flex items-center justify-between gap-2 py-2.5 text-xs">
                       <div className="min-w-0">
                         <p className="font-mono font-medium text-ink">{po.poNumber}</p>
-                        <p className="truncate text-[11px] text-muted">{po.supplierName}</p>
+                        <p className="truncate text-[12px] text-muted">{po.supplierName}</p>
                       </div>
                       <div className="text-right">
                         <p className="num font-medium text-amber-700">{currency(po.total - po.amountPaid)} due</p>
-                        <p className="text-[10px] text-muted">of {currency(po.total)}</p>
+                        <p className="text-[12px] text-muted">of {currency(po.total)}</p>
                       </div>
                     </div>
                   ))}
@@ -874,11 +1166,14 @@ export default function FinancePage() {
                 value={expenseForm.category}
                 onChange={(event) => setExpenseForm({ ...expenseForm, category: event.target.value })}
               >
-                {["Operations", "Software", "Marketing", "Rent", "Logistics", "Payroll", "Other"].map((category) => (
-                  <option key={category} value={category}>
-                    {category}
+                {(expenseCategories.data ?? []).filter((c) => c.isActive).map((category) => (
+                  <option key={category.id} value={category.name}>
+                    {category.name}
                   </option>
                 ))}
+                {!((expenseCategories.data ?? []).some((c) => c.name === expenseForm.category)) && (
+                  <option value={expenseForm.category}>{expenseForm.category}</option>
+                )}
               </Select>
             </Field>
             <Field label="Amount" required>
@@ -956,7 +1251,7 @@ export default function FinancePage() {
         }
       >
         {selectedPayment && (
-          <div className="divide-y divide-[#efede5]">
+          <div className="divide-y divide-line-faint">
             <InfoRow label="Amount" value={currency(selectedPayment.amount, selectedPayment.currencyCode)} />
             <InfoRow label="Direction" value={selectedPayment.direction} />
             <InfoRow label="Method" value={<span className="capitalize">{selectedPayment.method}</span>} />
@@ -979,7 +1274,70 @@ export default function FinancePage() {
         loading={deleteBusy}
       />
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      {/* Manage expense categories */}
+      <Modal
+        open={catOpen}
+        onClose={() => setCatOpen(false)}
+        title="Expense categories"
+        description="Configure the categories available when recording expenses."
+        footer={
+          <Button variant="secondary" size="sm" onClick={() => setCatOpen(false)}>
+            Done
+          </Button>
+        }
+      >
+        <div className="space-y-3">
+          <div className="flex gap-2">
+            <Input
+              value={catName}
+              onChange={(event) => setCatName(event.target.value)}
+              placeholder="New category name…"
+              onKeyDown={(event) => {
+                if (event.key === "Enter") void addCategory();
+              }}
+            />
+            <Button variant="primary" size="sm" icon="plus" onClick={() => void addCategory()} loading={catBusy}>
+              Add
+            </Button>
+          </div>
+          {(expenseCategories.data ?? []).length === 0 ? (
+            <p className="text-xs text-muted">No categories yet. Add rent, salary, electricity, internet, transport…</p>
+          ) : (
+            <div className="divide-y divide-line">
+              {(expenseCategories.data ?? []).map((category) => (
+                <div key={category.id} className="flex items-center justify-between gap-2 py-2">
+                  <div className="min-w-0">
+                    <p className="truncate text-[12.5px] font-medium">{category.name}</p>
+                    <p className="text-[12px] text-muted">
+                      {category.code ? `${category.code} · ` : ""}
+                      {category.expenseCount} expense{category.expenseCount === 1 ? "" : "s"}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Delete ${category.name}`}
+                    onClick={() => setCatDelete(category)}
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(catDelete)}
+        onClose={() => setCatDelete(null)}
+        onConfirm={() => void removeCategory()}
+        title="Delete this category?"
+        description={catDelete ? `"${catDelete.name}" will be removed. Existing expenses keep their label.` : undefined}
+        confirmLabel="Delete category"
+      />
+
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Finance totals are calculated server-side from payments, refunds and expenses. The UI never submits computed
         balances.

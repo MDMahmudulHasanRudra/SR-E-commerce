@@ -121,7 +121,7 @@ export default function OrderDetailPage() {
       <div className="space-y-4">
         <Link
           href="/orders"
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to orders
         </Link>
@@ -256,11 +256,11 @@ export default function OrderDetailPage() {
       <div>
         <Link
           href="/orders"
-          className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to orders
         </Link>
-        <PageHeader eyebrow="Order" title={data.orderNumber} description={`Placed ${dateTime(data.placedAtUtc)} · ${data.items.length} line item(s)`}>
+        <PageHeader title={data.orderNumber} description={`Placed ${dateTime(data.placedAtUtc)} · ${data.items.length} line item(s)`}>
           <StatusBadge status={data.paymentStatus} />
           <StatusBadge status={data.status} />
           {data.invoice && (
@@ -295,30 +295,30 @@ export default function OrderDetailPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Order total</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Order total</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{currency(data.grandTotal, data.currencyCode)}</p>
-          <p className="mt-1 text-[10px] text-muted">{data.currencyCode} · tax inclusive</p>
+          <p className="mt-1 text-[12px] text-muted">{data.currencyCode} · tax inclusive</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Paid</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Paid</p>
           <p className="num mt-1 text-xl font-semibold leading-none text-emerald-700">
             {currency(data.paidTotal, data.currencyCode)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">{data.payments.length} payment(s)</p>
+          <p className="mt-1 text-[12px] text-muted">{data.payments.length} payment(s)</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Balance due</p>
-          <p className={cn("num mt-1 text-xl font-semibold leading-none", balance > 0 ? "text-amber-600" : "text-ink")}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Balance due</p>
+          <p className={cn("num mt-1 text-xl font-semibold leading-none", balance > 0 ? "text-amber-700" : "text-ink")}>
             {currency(balance, data.currencyCode)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">{balance > 0 ? "Outstanding on this order" : "Settled"}</p>
+          <p className="mt-1 text-[12px] text-muted">{balance > 0 ? "Outstanding on this order" : "Settled"}</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Refunded</p>
-          <p className="num mt-1 text-xl font-semibold leading-none text-violet-700">
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Refunded</p>
+          <p className="num mt-1 text-xl font-semibold leading-none text-sky-700">
             {currency(data.refundedTotal, data.currencyCode)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">{data.returns.length} return request(s)</p>
+          <p className="mt-1 text-[12px] text-muted">{data.returns.length} return request(s)</p>
         </Card>
       </div>
 
@@ -346,7 +346,7 @@ export default function OrderDetailPage() {
                   <TR key={item.id}>
                     <TD>
                       <p className="text-[12.5px] font-medium text-ink">{item.productName}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-muted">{item.sku}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-muted">{item.sku}</p>
                     </TD>
                     <TD align="right" className="num text-[12px]">
                       {item.quantity}
@@ -390,7 +390,7 @@ export default function OrderDetailPage() {
                   <span className="num">{currency(data.grandTotal, data.currencyCode)}</span>
                 </div>
                 {data.refundedTotal > 0 && (
-                  <div className="flex justify-between text-violet-700">
+                  <div className="flex justify-between text-sky-700">
                     <span>Refunded</span>
                     <span className="num">−{currency(data.refundedTotal, data.currencyCode)}</span>
                   </div>
@@ -431,7 +431,7 @@ export default function OrderDetailPage() {
                 {data.events.map((event, index) => (
                   <li key={event.id} className="relative flex gap-3 pb-5 last:pb-0">
                     {index < data.events.length - 1 && (
-                      <span className="absolute left-[11px] top-6 h-full w-px bg-[#e7e5dc]" aria-hidden="true" />
+                      <span className="absolute left-[11px] top-6 h-full w-px bg-line" aria-hidden="true" />
                     )}
                     <span className="relative z-10 mt-0.5 flex h-[23px] w-[23px] shrink-0 items-center justify-center rounded-full border border-line bg-surface text-muted">
                       <Icon name={eventIcon(event.type)} size={11} />
@@ -439,11 +439,11 @@ export default function OrderDetailPage() {
                     <div className="min-w-0 flex-1 pb-0.5">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <p className="text-[12px] font-medium text-ink">{eventLabel(event.type)}</p>
-                        <p className="text-[10.5px] text-muted" title={dateTime(event.createdAtUtc)}>
+                        <p className="text-[12px] text-muted" title={dateTime(event.createdAtUtc)}>
                           {relative(event.createdAtUtc)}
                         </p>
                       </div>
-                      {event.message && <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{event.message}</p>}
+                      {event.message && <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{event.message}</p>}
                     </div>
                   </li>
                 ))}
@@ -475,11 +475,11 @@ export default function OrderDetailPage() {
                     {data.payments.map((payment) => (
                       <TR key={payment.id}>
                         <TD className="text-[12px] capitalize">{payment.method}</TD>
-                        <TD className="font-mono text-[10.5px] text-muted">{payment.reference ?? "—"}</TD>
+                        <TD className="font-mono text-[11px] text-muted">{payment.reference ?? "—"}</TD>
                         <TD>
                           <StatusBadge status={payment.status} />
                         </TD>
-                        <TD className="text-[11px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
+                        <TD className="text-[12px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
                         <TD align="right" className="num text-[12.5px] font-medium">
                           {currency(payment.amount, data.currencyCode)}
                         </TD>
@@ -496,7 +496,7 @@ export default function OrderDetailPage() {
                   No returns requested.{pendingReturns > 0 ? "" : " Fulfilled orders can be returned from here."}
                 </div>
               ) : (
-                <div className="divide-y divide-[#efede5]">
+                <div className="divide-y divide-line-faint">
                   {data.returns.map((item) => (
                     <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
                       <div className="min-w-0 flex-1">
@@ -506,8 +506,8 @@ export default function OrderDetailPage() {
                             {currency(item.refundAmount, data.currencyCode)}
                           </span>
                         </div>
-                        <p className="mt-1.5 text-[11.5px] leading-relaxed text-ink-soft">{item.reason || "No reason supplied."}</p>
-                        <p className="mt-1 text-[10px] text-muted">
+                        <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">{item.reason || "No reason supplied."}</p>
+                        <p className="mt-1 text-[12px] text-muted">
                           Requested {dateTime(item.createdAtUtc)}
                           {item.processedAtUtc ? ` · Processed ${dateTime(item.processedAtUtc)}` : ""}
                         </p>
@@ -544,10 +544,10 @@ export default function OrderDetailPage() {
                   ) : (
                     <p className="truncate text-[13px] font-medium text-ink">{data.customerName}</p>
                   )}
-                  <p className="truncate text-[11px] text-muted">{data.customerEmail ?? "No email on file"}</p>
+                  <p className="truncate text-[12px] text-muted">{data.customerEmail ?? "No email on file"}</p>
                 </div>
               </div>
-              <div className="space-y-0.5 border-t border-line pt-2 text-[11.5px] text-muted">
+              <div className="space-y-0.5 border-t border-line pt-2 text-[12px] text-muted">
                 {data.customerEmail && (
                   <p className="flex items-center gap-2">
                     <Icon name="mail" size={12} /> {data.customerEmail}
@@ -569,7 +569,7 @@ export default function OrderDetailPage() {
               {data.shippingAddressJson ? (
                 <ShippingAddress json={data.shippingAddressJson} />
               ) : (
-                <p className="text-[11.5px] text-muted">No shipping address was supplied.</p>
+                <p className="text-[12px] text-muted">No shipping address was supplied.</p>
               )}
             </CardBody>
           </Card>
@@ -591,7 +591,7 @@ export default function OrderDetailPage() {
               }
             />
             {data.invoice ? (
-              <CardBody className="divide-y divide-[#efede5] py-0">
+              <CardBody className="divide-y divide-line-faint py-0">
                 <InfoRow label="Number" value={<span className="font-mono text-[11px]">{data.invoice.invoiceNumber}</span>} />
                 <InfoRow label="Issued" value={dateTime(data.invoice.issuedAtUtc)} />
                 <InfoRow label="Due" value={dateTime(data.invoice.dueAtUtc)} />
@@ -599,7 +599,7 @@ export default function OrderDetailPage() {
               </CardBody>
             ) : (
               <CardBody>
-                <p className="text-[11.5px] leading-relaxed text-muted">
+                <p className="text-[12px] leading-relaxed text-muted">
                   An invoice is issued automatically when this order is confirmed. Pending orders do not have a
                   tax invoice.
                 </p>
@@ -609,7 +609,7 @@ export default function OrderDetailPage() {
 
           <Card>
             <CardHeader title="Details" />
-            <CardBody className="divide-y divide-[#efede5] py-0">
+            <CardBody className="divide-y divide-line-faint py-0">
               <InfoRow label="Payment status" value={<StatusBadge status={data.paymentStatus} />} />
               <InfoRow label="Fulfillment" value={<StatusBadge status={data.fulfillmentStatus} />} />
               <InfoRow label="Coupon" value={data.couponCode ?? "—"} />
@@ -626,7 +626,7 @@ export default function OrderDetailPage() {
             <Card>
               <CardHeader title="Internal note" />
               <CardBody>
-                <p className="text-[11.5px] leading-relaxed text-ink-soft">{data.notes}</p>
+                <p className="text-[12px] leading-relaxed text-ink-soft">{data.notes}</p>
               </CardBody>
             </Card>
           )}
@@ -760,10 +760,10 @@ export default function OrderDetailPage() {
             {data.items.map((item) => {
               const qty = returnQty[item.id] ?? 0;
               return (
-                <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-[#faf9f5] px-3 py-2 text-xs">
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-hover px-3 py-2 text-xs">
                   <div className="min-w-0">
                     <p className="truncate font-medium text-ink">{item.productName}</p>
-                    <p className="font-mono text-[10px] text-muted">
+                    <p className="font-mono text-[11px] text-muted">
                       {item.sku} · max {item.quantity} · {currency(item.lineTotal / Math.max(1, item.quantity), data.currencyCode)}/ea
                     </p>
                   </div>
@@ -819,7 +819,7 @@ function ShippingAddress({ json }: { json: string }) {
   try {
     value = JSON.parse(json) as Record<string, unknown>;
   } catch {
-    return <p className="text-[11.5px] leading-relaxed text-muted">{json}</p>;
+    return <p className="text-[12px] leading-relaxed text-muted">{json}</p>;
   }
   const lines = [
     value.line1,
@@ -828,9 +828,9 @@ function ShippingAddress({ json }: { json: string }) {
     value.country,
   ].filter((part): part is string => typeof part === "string" && part.trim().length > 0);
 
-  if (lines.length === 0) return <p className="text-[11.5px] text-muted">No shipping address was supplied.</p>;
+  if (lines.length === 0) return <p className="text-[12px] text-muted">No shipping address was supplied.</p>;
   return (
-    <address className="not-italic text-[11.5px] leading-relaxed text-ink-soft">
+    <address className="not-italic text-[12px] leading-relaxed text-ink-soft">
       {lines.map((line, index) => (
         <span key={`${line}-${index}`} className="block">
           {line}

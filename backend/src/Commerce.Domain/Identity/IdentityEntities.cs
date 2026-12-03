@@ -15,6 +15,8 @@ public class CommerceWorkspace : TenantEntity
     public string Name { get; set; } = string.Empty;
     public string Slug { get; set; } = string.Empty;
     public string CurrencyCode { get; set; } = "USD";
+    public string BaseCurrencyCode { get; set; } = "BDT";
+    public string SecondaryCurrencyCode { get; set; } = "RMB";
     public string TimeZone { get; set; } = "UTC";
     public WorkspaceStatus Status { get; set; } = WorkspaceStatus.Active;
     public bool IsPrimary { get; set; } = true;

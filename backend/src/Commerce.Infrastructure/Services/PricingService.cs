@@ -14,7 +14,14 @@ public sealed record PriceQuote(
     decimal UnitPrice,
     decimal OfferDiscount,
     string? OfferName,
-    string CurrencyCode);
+    string CurrencyCode,
+    string? PriceListName = null);
+
+public sealed record PriceListEntryInput(Guid? CustomerId, string? Tag, Guid VariantId, decimal Price,
+    bool IsActive, string? Note);
+public sealed record PriceListView(Guid Id, Guid? CustomerId, string? CustomerName, string? Tag, Guid VariantId,
+    string ProductName, string VariantName, string Sku, decimal ListPrice, decimal Price, bool IsActive,
+    string? Note, DateTime CreatedAtUtc);
 
 public sealed record CouponQuote(Guid Id, string Code, decimal DiscountAmount, DiscountType Type, decimal Value);
 
@@ -75,7 +82,12 @@ public sealed class PricingService
 
     public PricingService(CommerceDbContext db) => _db = db;
 
-    public async Task<PriceQuote> GetEffectivePriceAsync(Guid variantId, int quantity = 1, DateTime? at = null, CancellationToken ct = default)
+    public Task<PriceQuote> GetEffectivePriceAsync(Guid variantId, int quantity = 1, DateTime? at = null,
+        CancellationToken ct = default)
+        => GetEffectivePriceAsync(variantId, quantity, at, null, ct);
+
+    public async Task<PriceQuote> GetEffectivePriceAsync(Guid variantId, int quantity, DateTime? at,
+        Guid? customerId, CancellationToken ct = default)
     {
         var now = at ?? DateTime.UtcNow;
         var variant = await _db.ProductVariants.FirstOrDefaultAsync(v => v.Id == variantId, ct)
@@ -84,12 +96,45 @@ public sealed class PricingService
             ?? throw new DomainException(DomainErrors.NotFound, "Product not found.");
 
         var listPrice = variant.Price;
+        decimal? priceListPrice = null;
+        string? priceListName = null;
+
+        if (customerId is not null)
+        {
+            var customer = await _db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == customerId && !c.IsDeleted, ct);
+            var entries = await _db.PriceListEntries.AsNoTracking()
+                .Where(e => e.VariantId == variantId && e.IsActive)
+                .ToListAsync(ct);
+
+            var exact = entries.FirstOrDefault(e => e.CustomerId == customerId);
+            if (exact is not null)
+            {
+                priceListPrice = exact.Price;
+                priceListName = "Customer price";
+            }
+            else
+            {
+                var tags = SplitTags(customer?.Tags);
+                var tagged = entries
+                    .Where(e => e.Tag is not null && tags.Contains(e.Tag, StringComparer.OrdinalIgnoreCase))
+                    .OrderBy(e => e.Price)
+                    .FirstOrDefault();
+                if (tagged is not null)
+                {
+                    priceListPrice = tagged.Price;
+                    priceListName = $"Tag: {tagged.Tag}";
+                }
+            }
+        }
+
+        var basePrice = priceListPrice ?? listPrice;
         var offers = await _db.Offers
             .Where(o => o.IsActive && o.StartsAtUtc <= now && o.EndsAtUtc >= now && o.MinQuantity <= quantity)
             .ToListAsync(ct);
 
         Offer? best = null;
-        decimal bestPrice = listPrice;
+        decimal bestPrice = basePrice;
         foreach (var offer in offers)
         {
             var applies = offer.AppliesToAllProducts
@@ -98,8 +143,8 @@ public sealed class PricingService
             if (!applies) continue;
 
             var candidate = offer.Type == DiscountType.Percentage
-                ? Money.Round(listPrice - Money.Percent(listPrice, offer.Value))
-                : Money.Round(listPrice - offer.Value);
+                ? Money.Round(basePrice - Money.Percent(basePrice, offer.Value))
+                : Money.Round(basePrice - offer.Value);
             if (candidate < 0) candidate = 0;
             if (candidate < bestPrice || (best is null && candidate <= bestPrice))
             {
@@ -108,8 +153,8 @@ public sealed class PricingService
             }
         }
 
-        return new PriceQuote(variant.Id, listPrice, bestPrice, Money.Round(listPrice - bestPrice),
-            best?.Name, product.CurrencyCode);
+        return new PriceQuote(variant.Id, Money.Round(basePrice), bestPrice, Money.Round(basePrice - bestPrice),
+            best?.Name, product.CurrencyCode, priceListName);
     }
 
     public async Task<PriceQuote> GetQuoteAsync(Guid variantId, int quantity = 1, CancellationToken ct = default)
@@ -262,6 +307,130 @@ public sealed class PricingService
         _db.Coupons.Remove(coupon);
         await _db.SaveChangesAsync(ct);
     }
+
+    public async Task<IReadOnlyList<PriceListView>> ListPriceListAsync(Guid? customerId,
+        CancellationToken ct = default)
+    {
+        var query = _db.PriceListEntries.AsNoTracking().AsQueryable();
+        if (customerId is not null)
+        {
+            var customer = await _db.Customers.AsNoTracking()
+                .FirstOrDefaultAsync(c => c.Id == customerId && !c.IsDeleted, ct)
+                ?? throw new DomainException(DomainErrors.NotFound, "Customer not found.");
+            var tags = SplitTags(customer.Tags);
+            query = query.Where(e => e.CustomerId == customerId || (e.Tag != null && tags.Contains(e.Tag)));
+        }
+
+        var entries = await query.OrderByDescending(e => e.CreatedAtUtc).Take(500).ToListAsync(ct);
+        return await BuildPriceListViewsAsync(entries, ct);
+    }
+
+    public async Task<PriceListView> CreatePriceListEntryAsync(PriceListEntryInput input,
+        CancellationToken ct = default)
+    {
+        var (customerId, tag) = ValidatePriceListInput(input);
+        var variant = await _db.ProductVariants.AsNoTracking().FirstOrDefaultAsync(v => v.Id == input.VariantId, ct)
+            ?? throw new DomainException(DomainErrors.NotFound, "Product variant not found.");
+        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, null, ct);
+
+        var entry = new PriceListEntry
+        {
+            TenantId = _db.CurrentTenantId,
+            WorkspaceId = _db.CurrentWorkspaceId,
+            CustomerId = customerId,
+            Tag = tag,
+            VariantId = variant.Id,
+            Price = Money.Round(input.Price),
+            IsActive = input.IsActive,
+            Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()
+        };
+        _db.PriceListEntries.Add(entry);
+        await _db.SaveChangesAsync(ct);
+        return (await BuildPriceListViewsAsync([entry], ct))[0];
+    }
+
+    public async Task<PriceListView> UpdatePriceListEntryAsync(Guid id, PriceListEntryInput input,
+        CancellationToken ct = default)
+    {
+        var (customerId, tag) = ValidatePriceListInput(input);
+        var entry = await _db.PriceListEntries.FirstOrDefaultAsync(e => e.Id == id, ct)
+            ?? throw new DomainException(DomainErrors.NotFound, "Price list entry not found.");
+        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, id, ct);
+
+        entry.CustomerId = customerId;
+        entry.Tag = tag;
+        entry.VariantId = input.VariantId;
+        entry.Price = Money.Round(input.Price);
+        entry.IsActive = input.IsActive;
+        entry.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
+        await _db.SaveChangesAsync(ct);
+        return (await BuildPriceListViewsAsync([entry], ct))[0];
+    }
+
+    public async Task DeletePriceListEntryAsync(Guid id, CancellationToken ct = default)
+    {
+        var entry = await _db.PriceListEntries.FirstOrDefaultAsync(e => e.Id == id, ct)
+            ?? throw new DomainException(DomainErrors.NotFound, "Price list entry not found.");
+        _db.PriceListEntries.Remove(entry);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private async Task<IReadOnlyList<PriceListView>> BuildPriceListViewsAsync(List<PriceListEntry> entries,
+        CancellationToken ct)
+    {
+        var variantIds = entries.Select(e => e.VariantId).Distinct().ToList();
+        var variants = await _db.ProductVariants.AsNoTracking().Where(v => variantIds.Contains(v.Id))
+            .ToDictionaryAsync(v => v.Id, ct);
+        var productIds = variants.Values.Select(v => v.ProductId).Distinct().ToList();
+        var products = await _db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
+            .ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var customerIds = entries.Where(e => e.CustomerId != null).Select(e => e.CustomerId!.Value)
+            .Distinct().ToList();
+        var customers = await _db.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id))
+            .ToListAsync(ct);
+
+        return entries.Select(e =>
+        {
+            var variant = variants.GetValueOrDefault(e.VariantId);
+            var customer = e.CustomerId is null
+                ? null
+                : customers.FirstOrDefault(c => c.Id == e.CustomerId.Value);
+            return new PriceListView(e.Id, e.CustomerId, customer?.DisplayName, e.Tag, e.VariantId,
+                variant is null ? "" : products.GetValueOrDefault(variant.ProductId, ""),
+                variant?.Name ?? "", variant?.Sku ?? "", variant?.Price ?? 0m, e.Price, e.IsActive, e.Note,
+                e.CreatedAtUtc);
+        }).ToList();
+    }
+
+    private (Guid? CustomerId, string? Tag) ValidatePriceListInput(PriceListEntryInput input)
+    {
+        var tag = string.IsNullOrWhiteSpace(input.Tag) ? null : input.Tag.Trim();
+        if (input.CustomerId is null && tag is null)
+            throw new DomainException(DomainErrors.Validation, "Choose a customer or a tag for this price.");
+        if (input.CustomerId is not null && tag is not null)
+            throw new DomainException(DomainErrors.Validation,
+                "A price list entry targets either one customer or one tag, not both.");
+        if (input.Price < 0)
+            throw new DomainException(DomainErrors.Validation, "Price cannot be negative.");
+        return (input.CustomerId, tag);
+    }
+
+    private async Task EnsurePriceListAvailableAsync(Guid variantId, Guid? customerId, string? tag, Guid? excludeId,
+        CancellationToken ct)
+    {
+        var duplicate = await _db.PriceListEntries.AnyAsync(e =>
+            e.Id != excludeId && e.VariantId == variantId &&
+            (customerId != null ? e.CustomerId == customerId : e.Tag != null && e.Tag.ToLower() == tag!.ToLower()),
+            ct);
+        if (duplicate)
+            throw new DomainException(DomainErrors.Conflict,
+                "This variant already has a price for that customer or tag.");
+    }
+
+    private static List<string> SplitTags(string? tags) =>
+        string.IsNullOrWhiteSpace(tags)
+            ? []
+            : tags.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
 
     private async Task<OfferView> BuildOfferViewAsync(Offer o, CancellationToken ct)
     {

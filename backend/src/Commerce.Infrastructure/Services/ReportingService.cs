@@ -14,11 +14,15 @@ public sealed record TopProductRow(Guid ProductId, string Name, string Sku, int 
 public sealed record RecentTransaction(string Type, string Reference, string Counterparty, decimal Amount,
     string Status, DateTime At);
 public sealed record AlertItem(string Level, string Title, string? Detail, string? Action);
+public sealed record CategorySales(string Category, decimal Revenue, int Units, decimal Share);
 public sealed record DashboardData(decimal TotalSales, decimal Revenue, int Orders, int PendingOrders,
     int Products, int LowStockCount, int Customers, decimal AverageOrderValue, decimal RevenueLast30,
     decimal RevenuePrevious30, IReadOnlyList<SalesPoint> SalesTrend, IReadOnlyList<TopProductRow> TopProducts,
     IReadOnlyList<RecentTransaction> RecentTransactions, IReadOnlyList<AlertItem> Alerts, string CurrencyCode,
-    DateTime GeneratedAtUtc);
+    DateTime GeneratedAtUtc, DateTime RangeFrom, DateTime RangeTo, DateTime PreviousFrom, DateTime PreviousTo,
+    decimal RevenueInRange, decimal RevenuePreviousRange, int OrdersInRange, int OrdersPreviousRange,
+    decimal AverageOrderValueInRange, decimal AverageOrderValuePreviousRange,
+    IReadOnlyList<CategorySales> SalesByCategory);
 
 public sealed record SalesReport(decimal GrossSales, decimal NetSales, decimal Discounts, decimal Tax,
     decimal Shipping, decimal Refunds, int OrderCount, decimal AverageOrderValue,
@@ -38,22 +42,36 @@ public sealed class ReportingService
 
     public ReportingService(CommerceDbContext db) => _db = db;
 
-    public async Task<DashboardData> GetDashboardAsync(CancellationToken ct = default)
+    public async Task<DashboardData> GetDashboardAsync(DateTime? from = null, DateTime? to = null,
+        CancellationToken ct = default)
     {
         var now = DateTime.UtcNow;
         var today = DateTime.SpecifyKind(now.Date, DateTimeKind.Utc);
+        var (start, end) = Range(from, to);
+        var span = end - start;
+        var previousStart = start - span;
+        var previousEnd = start;
         var start30 = today.AddDays(-29);
         var startPrev30 = start30.AddDays(-30);
 
-        var orders = await _db.Orders.AsNoTracking()
-            .Where(o => o.Status != OrderStatus.Cancelled).ToListAsync(ct);
         var allOrders = await _db.Orders.AsNoTracking().ToListAsync(ct);
+        var orders = allOrders.Where(o => o.Status != OrderStatus.Cancelled).ToList();
         var payments = await _db.Payments.AsNoTracking()
             .Where(p => p.Status == PaymentRecordStatus.Completed && p.Direction == PaymentDirection.Incoming)
             .ToListAsync(ct);
         var products = await _db.Products.AsNoTracking().CountAsync(p => !p.IsDeleted, ct);
         var customers = await _db.Customers.AsNoTracking().CountAsync(c => !c.IsDeleted, ct);
         var lowStock = await LowStockQueryAsync(ct);
+
+        var ordersInRange = orders.Where(o => o.PlacedAtUtc >= start && o.PlacedAtUtc < end).ToList();
+        var ordersPrevious = orders.Where(o => o.PlacedAtUtc >= previousStart && o.PlacedAtUtc < previousEnd).ToList();
+        var paymentsInRange = payments.Where(p => p.PaidAtUtc >= start && p.PaidAtUtc < end).ToList();
+        var paymentsPrevious = payments.Where(p => p.PaidAtUtc >= previousStart && p.PaidAtUtc < previousEnd).ToList();
+
+        var revenueInRange = paymentsInRange.Sum(p => p.Amount);
+        if (revenueInRange == 0) revenueInRange = ordersInRange.Sum(o => o.GrandTotal);
+        var revenuePreviousRange = paymentsPrevious.Sum(p => p.Amount);
+        if (revenuePreviousRange == 0) revenuePreviousRange = ordersPrevious.Sum(o => o.GrandTotal);
 
         var revenue30 = payments.Where(p => p.PaidAtUtc >= start30).Sum(p => p.Amount);
         var revenuePrev = payments.Where(p => p.PaidAtUtc >= startPrev30 && p.PaidAtUtc < start30).Sum(p => p.Amount);
@@ -62,16 +80,17 @@ public sealed class ReportingService
         var paidOrders = orders.Count;
 
         var trend = new List<SalesPoint>();
-        var dailyOrders = orders.Where(o => o.PlacedAtUtc >= start30).ToList();
-        for (var day = start30; day <= today; day = day.AddDays(1))
+        for (var day = start; day < end; day = day.AddDays(1))
         {
-            var dayPayments = payments.Where(p => p.PaidAtUtc.Date == day).Sum(p => p.Amount);
-            var dayOrderCount = dailyOrders.Count(o => o.PlacedAtUtc.Date == day);
-            var dayOrderRevenue = dailyOrders.Where(o => o.PlacedAtUtc.Date == day).Sum(o => o.GrandTotal);
-            trend.Add(new SalesPoint(day.ToString("yyyy-MM-dd"), Money.Round(dayPayments > 0 ? dayPayments : dayOrderRevenue), dayOrderCount));
+            var dayPayments = paymentsInRange.Where(p => p.PaidAtUtc.Date == day).Sum(p => p.Amount);
+            var dayOrderCount = ordersInRange.Count(o => o.PlacedAtUtc.Date == day);
+            var dayOrderRevenue = ordersInRange.Where(o => o.PlacedAtUtc.Date == day).Sum(o => o.GrandTotal);
+            trend.Add(new SalesPoint(day.ToString("yyyy-MM-dd"),
+                Money.Round(dayPayments > 0 ? dayPayments : dayOrderRevenue), dayOrderCount));
         }
 
-        var top = await ProductPerformanceAsync(start30, now, 5, ct);
+        var top = await ProductPerformanceAsync(start, end.AddDays(-1), 5, ct);
+        var salesByCategory = await SalesByCategoryAsync(ordersInRange, ct);
         var recentPayments = payments.OrderByDescending(p => p.PaidAtUtc).Take(6).Select(p => new RecentTransaction(
             "Payment", p.Reference ?? p.Id.ToString()[..8], "", p.Amount, p.Status.ToString(), p.PaidAtUtc)).ToList();
         var recentOrders = allOrders.OrderByDescending(o => o.PlacedAtUtc).Take(6).Select(o => new RecentTransaction(
@@ -97,7 +116,54 @@ public sealed class ReportingService
         return new DashboardData(Money.Round(totalSales), Money.Round(revenue), allOrders.Count, pending,
             products, lowStock.Count, customers,
             Money.Round(paidOrders == 0 ? 0 : totalSales / paidOrders), Money.Round(revenue30), Money.Round(revenuePrev),
-            trend, top, recent, alerts, currency, now);
+            trend, top, recent, alerts, currency, now,
+            start, end.AddDays(-1), previousStart, previousEnd.AddDays(-1),
+            Money.Round(revenueInRange), Money.Round(revenuePreviousRange),
+            ordersInRange.Count, ordersPrevious.Count,
+            Money.Round(ordersInRange.Count == 0 ? 0 : revenueInRange / ordersInRange.Count),
+            Money.Round(ordersPrevious.Count == 0 ? 0 : revenuePreviousRange / ordersPrevious.Count),
+            salesByCategory);
+    }
+
+    private async Task<IReadOnlyList<CategorySales>> SalesByCategoryAsync(List<Order> ordersInRange,
+        CancellationToken ct)
+    {
+        if (ordersInRange.Count == 0) return [];
+        var orderIds = ordersInRange.Select(o => o.Id).ToList();
+        var items = await _db.OrderItems.AsNoTracking()
+            .Where(i => orderIds.Contains(i.OrderId)).ToListAsync(ct);
+        if (items.Count == 0) return [];
+
+        var variantIds = items.Where(i => i.VariantId != null).Select(i => i.VariantId!.Value).Distinct().ToList();
+        var variants = await _db.ProductVariants.AsNoTracking().Where(v => variantIds.Contains(v.Id))
+            .Select(v => new { v.Id, v.ProductId }).ToListAsync(ct);
+        var variantProduct = variants.ToDictionary(v => v.Id, v => v.ProductId);
+        var productIds = variantProduct.Values.Distinct().ToList();
+        var productRows = await _db.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.CategoryId }).ToListAsync(ct);
+        var productCategory = productRows.ToDictionary(p => p.Id, p => p.CategoryId);
+        var categories = await _db.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Name, ct);
+
+        var rows = items.Select(item =>
+        {
+            Guid? categoryId = null;
+            if (item.VariantId is not null &&
+                variantProduct.TryGetValue(item.VariantId.Value, out var productId) &&
+                productCategory.TryGetValue(productId, out var catId))
+                categoryId = catId;
+            return new { categoryId, item.Quantity, Revenue = item.LineTotal - item.TaxAmount };
+        }).GroupBy(x => x.categoryId).Select(g => new
+        {
+            CategoryId = g.Key,
+            Units = g.Sum(x => x.Quantity),
+            Revenue = g.Sum(x => x.Revenue)
+        }).ToList();
+
+        var total = rows.Sum(r => r.Revenue);
+        return rows.OrderByDescending(r => r.Revenue).Select(r => new CategorySales(
+            r.CategoryId is null ? "Uncategorized" : categories.GetValueOrDefault(r.CategoryId.Value, "Uncategorized"),
+            Money.Round(r.Revenue), r.Units,
+            total <= 0 ? 0 : Math.Round(r.Revenue / total * 100, 1))).ToList();
     }
 
     public async Task<SalesReport> GetSalesReportAsync(DateTime? from, DateTime? to, CancellationToken ct = default)
@@ -223,8 +289,10 @@ public sealed class ReportingService
     private static (DateTime Start, DateTime End) Range(DateTime? from, DateTime? to)
     {
         var endDate = DateTime.SpecifyKind((to ?? DateTime.UtcNow).Date, DateTimeKind.Utc).AddDays(1);
-        var startDate = DateTime.SpecifyKind((from ?? endDate.AddDays(-31)).Date, DateTimeKind.Utc);
+        var startDate = DateTime.SpecifyKind((from ?? endDate.AddDays(-30)).Date, DateTimeKind.Utc);
         if (startDate >= endDate) throw new DomainException(DomainErrors.Validation, "The start date must be before the end date.");
+        if ((endDate - startDate).TotalDays > 400)
+            throw new DomainException(DomainErrors.Validation, "Choose a range of 400 days or less.");
         return (startDate, endDate);
     }
 

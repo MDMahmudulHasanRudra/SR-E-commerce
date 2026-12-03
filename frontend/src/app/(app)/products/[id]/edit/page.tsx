@@ -39,12 +39,11 @@ export default function EditProductPage() {
       <div>
         <Link
           href={`/products/${params.id}`}
-          className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to product
         </Link>
         <PageHeader
-          eyebrow="Catalog"
           title="Edit product"
           description={product.data ? `Updating ${product.data.name} · ${product.data.sku}` : "Loading product…"}
         >

@@ -1,8 +1,10 @@
+using System.Text;
 using System.Text.Json;
 using Commerce.Domain;
 using Commerce.Domain.Common;
 using Commerce.Domain.Customers;
 using Commerce.Domain.Inventory;
+using Commerce.Domain.Ledger;
 using Commerce.Domain.Orders;
 using Commerce.Domain.Payments;
 using Commerce.Infrastructure.Abstractions;
@@ -16,6 +18,7 @@ public sealed record CreateOrderInput(Guid? CustomerId, string? CustomerName, st
     string? CustomerPhone, IReadOnlyList<OrderLineInput> Items, string? CouponCode, decimal ShippingTotal,
     string? Notes, string? ShippingAddressJson, string? Source = "standalone", string? ExternalOrderId = null);
 public sealed record ReturnInput(string Reason, decimal RefundAmount, string? ItemsJson = null);
+public sealed record BulkOrderAction(IReadOnlyList<Guid> Ids, string Action);
 
 public sealed record OrderItemView(Guid Id, Guid? VariantId, string ProductName, string Sku, int Quantity,
     decimal UnitPrice, decimal UnitCost, decimal DiscountAmount, decimal TaxAmount, decimal LineTotal);
@@ -48,18 +51,23 @@ public sealed class OrderService
     private readonly ITenantContext _tenant;
     private readonly PricingService _pricing;
     private readonly InventoryService _inventory;
+    private readonly LandedCostService _landed;
     private readonly AuditService _audit;
     private readonly OutboxService _outbox;
+    private readonly NotificationService _notifications;
 
     public OrderService(CommerceDbContext db, ITenantContext tenant, PricingService pricing,
-        InventoryService inventory, AuditService audit, OutboxService outbox)
+        InventoryService inventory, LandedCostService landed, AuditService audit, OutboxService outbox,
+        NotificationService notifications)
     {
         _db = db;
         _tenant = tenant;
         _pricing = pricing;
         _inventory = inventory;
+        _landed = landed;
         _audit = audit;
         _outbox = outbox;
+        _notifications = notifications;
     }
 
     public async Task<PagedResult<OrderListItem>> ListAsync(string? search, OrderStatus? status,
@@ -175,7 +183,8 @@ public sealed class OrderService
                 throw new DomainException(DomainErrors.InsufficientStock,
                     $"Only {available} unit(s) of {product.Name} are available.");
 
-            var quote = await _pricing.GetEffectivePriceAsync(variant.Id, line.Quantity, DateTime.UtcNow, ct);
+            var quote = await _pricing.GetEffectivePriceAsync(variant.Id, line.Quantity, DateTime.UtcNow,
+                customer?.Id, ct);
             priced.Add((line, variant, product, quote));
         }
 
@@ -299,8 +308,90 @@ public sealed class OrderService
 
         await _db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
+
+        try
+        {
+            await _notifications.NotifyWorkspaceAsync("info", $"New order {order.OrderNumber}",
+                $"{order.CustomerName} · {order.GrandTotal:0.00} {order.CurrencyCode}",
+                $"/orders/{order.Id}", $"order-created:{order.Id}", ct);
+        }
+        catch (Exception)
+        {
+            // The order is already committed; a notification failure must not fail the request.
+        }
+
         return await GetAsync(order.Id, ct);
     }
+
+    public async Task<BulkResult> BulkAsync(BulkOrderAction action, CancellationToken ct = default)
+    {
+        var target = action.Action?.Trim().ToLowerInvariant() switch
+        {
+            "confirm" => OrderStatus.Confirmed,
+            "cancel" => OrderStatus.Cancelled,
+            _ => throw new DomainException(DomainErrors.Validation,
+                "Use action 'confirm' or 'cancel' for order bulk actions.")
+        };
+        if (action.Ids is null || action.Ids.Count == 0)
+            throw new DomainException(DomainErrors.Validation, "Select at least one order.");
+
+        var affected = 0;
+        var errors = new List<string>();
+        foreach (var id in action.Ids.Distinct())
+        {
+            try
+            {
+                await ChangeStatusAsync(id, target, "Bulk action", ct);
+                affected++;
+            }
+            catch (DomainException ex)
+            {
+                errors.Add(ex.Message);
+            }
+        }
+        if (affected == 0 && errors.Count > 0)
+            throw new DomainException(DomainErrors.InvalidState, string.Join(" ", errors.Distinct()));
+        return new BulkResult(affected, errors);
+    }
+
+    public async Task<string> ExportCsvAsync(string? search, OrderStatus? status, OrderPaymentStatus? paymentStatus,
+        Guid? customerId, DateTime? from, DateTime? to, CancellationToken ct = default)
+    {
+        var query = _db.Orders.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(o => o.OrderNumber.ToLower().Contains(term)
+                || o.CustomerName.ToLower().Contains(term)
+                || (o.CustomerEmail != null && o.CustomerEmail.ToLower().Contains(term)));
+        }
+        if (status is not null) query = query.Where(o => o.Status == status);
+        if (paymentStatus is not null) query = query.Where(o => o.PaymentStatus == paymentStatus);
+        if (customerId is not null) query = query.Where(o => o.CustomerId == customerId);
+        if (from is not null) query = query.Where(o => o.PlacedAtUtc >= from);
+        if (to is not null) query = query.Where(o => o.PlacedAtUtc < to.Value.AddDays(1));
+
+        var orders = await query.OrderByDescending(o => o.PlacedAtUtc).Take(5000).ToListAsync(ct);
+        var ids = orders.Select(o => o.Id).ToList();
+        var counts = await _db.OrderItems.AsNoTracking().Where(i => ids.Contains(i.OrderId))
+            .GroupBy(i => i.OrderId).Select(g => new { OrderId = g.Key, Count = g.Sum(i => i.Quantity) })
+            .ToDictionaryAsync(x => x.OrderId, x => x.Count, ct);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("OrderNumber,Customer,Email,Status,PaymentStatus,Fulfillment,Items,Subtotal,Discount,Tax,Shipping,Total,Currency,PlacedAtUtc");
+        foreach (var o in orders)
+            sb.AppendLine(string.Join(",", Csv(o.OrderNumber), Csv(o.CustomerName), Csv(o.CustomerEmail ?? ""),
+                o.Status, o.PaymentStatus, o.FulfillmentStatus, counts.GetValueOrDefault(o.Id),
+                o.Subtotal.ToString("0.00"), o.DiscountTotal.ToString("0.00"), o.TaxTotal.ToString("0.00"),
+                o.ShippingTotal.ToString("0.00"), o.GrandTotal.ToString("0.00"), o.CurrencyCode,
+                o.PlacedAtUtc.ToString("yyyy-MM-dd HH:mm:ss")));
+        return sb.ToString();
+    }
+
+    private static string Csv(string value) =>
+        value.Contains(',') || value.Contains('"') || value.Contains('\n')
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
 
     public async Task<OrderView> ChangeStatusAsync(Guid id, OrderStatus target, string? note, CancellationToken ct = default)
     {
@@ -328,18 +419,66 @@ public sealed class OrderService
                         throw new DomainException(DomainErrors.InsufficientStock, $"Not enough stock to confirm {item.ProductName}.");
                     stock.QuantityOnHand -= item.Quantity;
                     stock.QuantityReserved = Math.Max(0, stock.QuantityReserved - item.Quantity);
-                    _db.StockMovements.Add(new StockMovement
+
+                    // Stamp the FIFO landed cost onto the order line (spec §14: COGS
+                    // uses the relevant batch/lot cost). Lots short of the ordered
+                    // quantity top up at standard cost so confirmation never blocks.
+                    var variantId = item.VariantId!.Value;
+                    var allocations = await _landed.AllocateFifoAsync(variantId, warehouse.Id, item.Quantity, ct);
+                    var allocatedQty = allocations.Sum(a => a.Quantity);
+                    var remainder = item.Quantity - allocatedQty;
+                    if (allocations.Count > 0)
                     {
-                        TenantId = _db.CurrentTenantId,
-                        WorkspaceId = _db.CurrentWorkspaceId,
-                        WarehouseId = warehouse.Id,
-                        VariantId = item.VariantId!.Value,
-                        Type = StockMovementType.Sale,
-                        Quantity = -item.Quantity,
-                        BalanceAfter = stock.QuantityOnHand,
-                        Reference = order.OrderNumber,
-                        Note = "Order confirmed"
-                    });
+                        foreach (var (batchId, take, _) in allocations)
+                        {
+                            var lot = await _db.Batches.FirstAsync(b => b.Id == batchId, ct);
+                            lot.QuantitySold += take;
+                        }
+                        var landedTotal = allocations.Sum(a => a.Quantity * a.LandedCostPerUnit);
+                        if (remainder > 0)
+                        {
+                            var stdCost = await _db.ProductVariants.AsNoTracking()
+                                .Where(v => v.Id == variantId).Select(v => v.CostPrice)
+                                .FirstAsync(ct);
+                            landedTotal += remainder * stdCost;
+                        }
+                        item.UnitCost = Money.Round(landedTotal / item.Quantity);
+                    }
+
+                    var balance = stock.QuantityOnHand + item.Quantity;
+                    foreach (var (batchId, take, _) in allocations)
+                    {
+                        balance -= take;
+                        _db.StockMovements.Add(new StockMovement
+                        {
+                            TenantId = _db.CurrentTenantId,
+                            WorkspaceId = _db.CurrentWorkspaceId,
+                            WarehouseId = warehouse.Id,
+                            VariantId = variantId,
+                            Type = StockMovementType.Sale,
+                            Quantity = -take,
+                            BalanceAfter = balance,
+                            Reference = order.OrderNumber,
+                            Note = "Order confirmed",
+                            BatchId = batchId
+                        });
+                    }
+                    if (remainder > 0)
+                    {
+                        balance -= remainder;
+                        _db.StockMovements.Add(new StockMovement
+                        {
+                            TenantId = _db.CurrentTenantId,
+                            WorkspaceId = _db.CurrentWorkspaceId,
+                            WarehouseId = warehouse.Id,
+                            VariantId = variantId,
+                            Type = StockMovementType.Sale,
+                            Quantity = -remainder,
+                            BalanceAfter = balance,
+                            Reference = order.OrderNumber,
+                            Note = allocations.Count == 0 ? "Order confirmed" : "Order confirmed (standard cost)"
+                        });
+                    }
                 }
                 order.Status = OrderStatus.Confirmed;
                 order.ConfirmedAtUtc = now;
@@ -410,6 +549,7 @@ public sealed class OrderService
                             Reference = order.OrderNumber,
                             Note = "Order cancelled - stock restored"
                         });
+                        await RestoreLotsAsync(order.OrderNumber, item.VariantId!.Value, item.Quantity, ct);
                     }
                     else
                     {
@@ -483,6 +623,23 @@ public sealed class OrderService
             Status = ReturnStatus.Requested
         };
         _db.OrderReturns.Add(ret);
+
+        // Every return enters the shared approval queue (spec §19); a manager can
+        // decide it here or from the Approvals tab, and both paths process the
+        // same return record.
+        var approval = new ApprovalRequest
+        {
+            TenantId = _db.CurrentTenantId,
+            WorkspaceId = _db.CurrentWorkspaceId,
+            Type = "order.return",
+            TargetId = ret.Id.ToString(),
+            Summary = $"Return on {order.OrderNumber} · refund {ret.RefundAmount:0.00} {order.CurrencyCode}",
+            Status = ApprovalStatus.Pending,
+            RequestedByUserId = _tenant.UserId
+        };
+        _db.ApprovalRequests.Add(approval);
+        ret.ApprovalRequestId = approval.Id;
+
         await AddEventAsync(order, "return.requested", input.Reason ?? "Return requested", ct);
         await _db.SaveChangesAsync(ct);
         return await GetAsync(orderId, ct);
@@ -501,6 +658,7 @@ public sealed class OrderService
         {
             ret.Status = ReturnStatus.Rejected;
             ret.ProcessedAtUtc = DateTime.UtcNow;
+            await SyncReturnApprovalAsync(ret, false, ct);
             await AddEventAsync(order, "return.rejected", "Return request rejected", ct);
             await _db.SaveChangesAsync(ct);
             return await GetAsync(orderId, ct);
@@ -509,8 +667,11 @@ public sealed class OrderService
         var items = await _db.OrderItems.Where(i => i.OrderId == orderId).ToListAsync(ct);
         var warehouse = await _inventory.GetDefaultWarehouseAsync(ct);
         foreach (var item in items.Where(i => i.VariantId != null))
+        {
             await _inventory.ApplyMovementAsync(warehouse.Id, item.VariantId!.Value, item.Quantity,
                 StockMovementType.Return, order.OrderNumber, "Customer return", ct);
+            await RestoreLotsAsync(order.OrderNumber, item.VariantId!.Value, item.Quantity, ct);
+        }
 
         var refund = new Refund
         {
@@ -533,6 +694,7 @@ public sealed class OrderService
 
         ret.Status = ReturnStatus.Refunded;
         ret.ProcessedAtUtc = DateTime.UtcNow;
+        await SyncReturnApprovalAsync(ret, true, ct);
         await AddEventAsync(order, "return.approved", "Return approved and refund recorded", ct);
         _outbox.Enqueue("commerce.refund.completed", orderId.ToString(), new
         {
@@ -561,6 +723,42 @@ public sealed class OrderService
             UserId = _tenant.UserId
         });
         await Task.CompletedTask;
+    }
+
+    /// <summary>Mirrors a return decision onto its shared approval row, whether
+    /// it was decided from the order or from the Approvals tab.</summary>
+    private async Task SyncReturnApprovalAsync(OrderReturn ret, bool approved, CancellationToken ct)
+    {
+        if (ret.ApprovalRequestId is null) return;
+        var approval = await _db.ApprovalRequests
+            .FirstOrDefaultAsync(a => a.Id == ret.ApprovalRequestId, ct);
+        if (approval is null || approval.Status != ApprovalStatus.Pending) return;
+        approval.Status = approved ? ApprovalStatus.Approved : ApprovalStatus.Rejected;
+        approval.DecidedByUserId = _tenant.UserId;
+        approval.DecidedAtUtc = DateTime.UtcNow;
+        approval.DecisionNote = approved ? "Return approved" : "Return rejected";
+    }
+
+    /// <summary>Restores returned/cancelled units to the exact lots they were sold
+    /// from, by walking the order's batch-tagged sale movements (spec §3: returns
+    /// restock the original lot).</summary>
+    private async Task RestoreLotsAsync(string orderNumber, Guid variantId, int quantity,
+        CancellationToken ct)
+    {
+        var sales = await _db.StockMovements
+            .Where(m => m.Reference == orderNumber && m.VariantId == variantId
+                && m.Type == StockMovementType.Sale && m.BatchId != null)
+            .OrderBy(m => m.CreatedAtUtc).ToListAsync(ct);
+        var remaining = quantity;
+        foreach (var movement in sales)
+        {
+            if (remaining <= 0) break;
+            var lot = await _db.Batches.FirstOrDefaultAsync(b => b.Id == movement.BatchId, ct);
+            if (lot is null) continue;
+            var take = Math.Min(remaining, -movement.Quantity);
+            lot.QuantitySold = Math.Max(0, lot.QuantitySold - take);
+            remaining -= take;
+        }
     }
 
     private async Task CreateInvoiceAsync(Order order, CancellationToken ct)

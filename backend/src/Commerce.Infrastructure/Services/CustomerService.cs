@@ -1,3 +1,4 @@
+using System.Text;
 using Commerce.Domain;
 using Commerce.Domain.Common;
 using Commerce.Domain.Customers;
@@ -23,6 +24,7 @@ public sealed record CustomerView(Guid Id, string DisplayName, string FirstName,
 public sealed record CustomerListItem(Guid Id, string DisplayName, string? Email, string? Phone,
     string? CompanyName, bool IsBusiness, string? Tags, int OrderCount, decimal TotalSpent,
     DateTime? LastOrderAtUtc, string? ExternalSource);
+public sealed record BulkCustomerAction(IReadOnlyList<Guid> Ids, string Action);
 
 public sealed class CustomerService
 {
@@ -70,6 +72,70 @@ public sealed class CustomerService
 
         return new PagedResult<CustomerListItem>(items, page, pageSize, total);
     }
+
+    public async Task<BulkResult> BulkAsync(BulkCustomerAction action, CancellationToken ct = default)
+    {
+        if (!string.Equals(action.Action?.Trim(), "delete", StringComparison.OrdinalIgnoreCase))
+            throw new DomainException(DomainErrors.Validation, "Use action 'delete' for customer bulk actions.");
+        if (action.Ids is null || action.Ids.Count == 0)
+            throw new DomainException(DomainErrors.Validation, "Select at least one customer.");
+
+        var affected = 0;
+        var errors = new List<string>();
+        foreach (var id in action.Ids.Distinct())
+        {
+            try
+            {
+                await DeleteAsync(id, ct);
+                affected++;
+            }
+            catch (DomainException ex)
+            {
+                errors.Add(ex.Message);
+            }
+        }
+        if (affected == 0 && errors.Count > 0)
+            throw new DomainException(DomainErrors.NotFound, string.Join(" ", errors.Distinct()));
+        return new BulkResult(affected, errors);
+    }
+
+    public async Task<string> ExportCsvAsync(string? search, string? tag, bool? isBusiness,
+        CancellationToken ct = default)
+    {
+        var query = _db.Customers.AsNoTracking().Where(c => !c.IsDeleted);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(c => c.FirstName.ToLower().Contains(term) || c.LastName.ToLower().Contains(term)
+                || (c.Email != null && c.Email.ToLower().Contains(term))
+                || (c.Phone != null && c.Phone.Contains(term))
+                || (c.CompanyName != null && c.CompanyName.ToLower().Contains(term)));
+        }
+        if (!string.IsNullOrWhiteSpace(tag))
+            query = query.Where(c => c.Tags != null && c.Tags.ToLower().Contains(tag.ToLower()));
+        if (isBusiness is not null) query = query.Where(c => c.IsBusiness == isBusiness);
+
+        var customers = await query.OrderByDescending(c => c.CreatedAtUtc).Take(5000).ToListAsync(ct);
+        var stats = await OrderStatsAsync(customers.Select(c => c.Id).ToList(), ct);
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Name,Email,Phone,Company,Tags,Type,Orders,TotalSpent,LastOrderAtUtc,CreatedAtUtc,Source");
+        foreach (var c in customers)
+        {
+            var s = stats.GetValueOrDefault(c.Id);
+            sb.AppendLine(string.Join(",", Csv(c.DisplayName), Csv(c.Email ?? ""), Csv(c.Phone ?? ""),
+                Csv(c.CompanyName ?? ""), Csv(c.Tags ?? ""), c.IsBusiness ? "Business" : "Individual",
+                s.Count, s.Total.ToString("0.00"),
+                s.Last?.ToString("yyyy-MM-dd HH:mm:ss") ?? "", c.CreatedAtUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+                Csv(c.ExternalSource ?? "Standalone")));
+        }
+        return sb.ToString();
+    }
+
+    private static string Csv(string value) =>
+        value.Contains(',') || value.Contains('"') || value.Contains('\n')
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
 
     public async Task<CustomerView> GetAsync(Guid id, CancellationToken ct = default)
     {

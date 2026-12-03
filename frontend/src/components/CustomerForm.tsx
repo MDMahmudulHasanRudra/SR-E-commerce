@@ -86,7 +86,7 @@ export function CustomerForm({
   return (
     <div className="space-y-3">
       {duplicates.length > 0 && (
-        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11.5px] text-amber-900">
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[12px] text-amber-900">
           <p className="flex items-center gap-1.5 font-medium">
             <Icon name="alert" size={14} className="text-amber-700" />
             Possible duplicate customer(s) found in this workspace

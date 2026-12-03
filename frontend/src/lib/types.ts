@@ -22,6 +22,79 @@ export type DashboardData = {
   alerts: { level: string; title: string; detail?: string | null; action?: string | null }[];
   currencyCode: string;
   generatedAtUtc: string;
+  rangeFrom: string;
+  rangeTo: string;
+  previousFrom: string;
+  previousTo: string;
+  revenueInRange: number;
+  revenuePreviousRange: number;
+  ordersInRange: number;
+  ordersPreviousRange: number;
+  averageOrderValueInRange: number;
+  averageOrderValuePreviousRange: number;
+  salesByCategory: { category: string; revenue: number; units: number; share: number }[];
+};
+
+export type BulkResult = {
+  affected: number;
+  errors: string[];
+};
+
+export type NotificationItem = {
+  id: string;
+  kind: string;
+  title: string;
+  body?: string | null;
+  link?: string | null;
+  isRead: boolean;
+  createdAtUtc: string;
+  readAtUtc?: string | null;
+};
+
+export type NotificationFeed = {
+  unreadCount: number;
+  items: NotificationItem[];
+};
+
+export type PriceListEntry = {
+  id: string;
+  customerId?: string | null;
+  customerName?: string | null;
+  tag?: string | null;
+  variantId: string;
+  productName: string;
+  variantName: string;
+  sku: string;
+  listPrice: number;
+  price: number;
+  isActive: boolean;
+  note?: string | null;
+  createdAtUtc: string;
+};
+
+export type PriceListEntryInput = {
+  customerId: string | null;
+  tag: string | null;
+  variantId: string;
+  price: number;
+  isActive: boolean;
+  note: string | null;
+};
+
+export type MediaAsset = {
+  id: string;
+  fileName: string;
+  url: string;
+  contentType: string;
+  sizeBytes: number;
+  altText?: string | null;
+  createdAtUtc: string;
+};
+
+export type ReorderDraftResult = {
+  purchaseOrder: PurchaseOrderDetail;
+  lineCount: number;
+  skipped: number;
 };
 
 export type ProductListItem = {
@@ -369,6 +442,9 @@ export type SupplierPayment = {
   supplierName: string;
   purchaseOrderId?: string | null;
   amount: number;
+  currencyCode: string;
+  fxRate: number;
+  bdtAmount: number;
   method: string;
   reference?: string | null;
   paidAtUtc: string;
@@ -594,6 +670,7 @@ export type PriceQuoteResponse = {
     offerDiscount: number;
     offerName?: string | null;
     currencyCode: string;
+    priceListName?: string | null;
   };
   coupon?: {
     id: string;
@@ -618,4 +695,561 @@ export type ImportResult = {
   updated: number;
   skipped: number;
   errors: string[];
+};
+
+/* ---------------------------------------------------------------- Ledger & Accounting */
+
+export type ExchangeRate = {
+  id: string;
+  fromCurrency: string;
+  toCurrency: string;
+  rate: number;
+  effectiveDate: string;
+  isDefault: boolean;
+  note?: string | null;
+};
+
+export type AccountHead = {
+  id: string;
+  type: "Income" | "Expense" | "Cash" | "Bank" | "Other";
+  name: string;
+  code?: string | null;
+  isSystem: boolean;
+  isActive: boolean;
+};
+
+export type ApprovalRequest = {
+  id: string;
+  type: string;
+  targetId: string;
+  summary: string;
+  status: "Pending" | "Approved" | "Rejected";
+  requestedByUserId?: string | null;
+  decidedByUserId?: string | null;
+  decisionNote?: string | null;
+  createdAtUtc: string;
+  decidedAtUtc?: string | null;
+};
+
+export type RolePermission = {
+  id: string;
+  role: "Owner" | "Admin" | "Manager" | "Staff" | "Viewer";
+  module: string;
+  canView: boolean;
+  canAdd: boolean;
+  canEdit: boolean;
+  canApprove: boolean;
+  canExport: boolean;
+  canDelete: boolean;
+};
+
+export type ShipmentCost = {
+  id: string;
+  category: "Freight" | "Customs" | "Clearance" | "Other";
+  amount: number;
+  currency: string;
+  fxRate: number;
+  bdtAmount: number;
+  note?: string | null;
+};
+
+export type ShipmentItem = {
+  id: string;
+  purchaseOrderItemId: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  quantityShipped: number;
+};
+
+export type Shipment = {
+  id: string;
+  purchaseOrderId: string;
+  poNumber: string;
+  mode: "Sea" | "Air";
+  status: "Planned" | "InTransit" | "Arrived" | "PartiallyReceived" | "Received" | "Cancelled";
+  reference: string;
+  vesselOrFlight?: string | null;
+  shippedDateUtc?: string | null;
+  expectedArrivalUtc?: string | null;
+  receivedDateUtc?: string | null;
+  remarks?: string | null;
+  totalCostBdt: number;
+  costs: ShipmentCost[];
+  items: ShipmentItem[];
+};
+
+/** One import line with ordered / shipped / in-transit / received kept distinct (spec §4, §22). */
+export type ImportPipelineLine = {
+  purchaseOrderId: string;
+  poNumber: string;
+  supplierName: string;
+  purchaseOrderItemId: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  quantityOrdered: number;
+  quantityShipped: number;
+  quantityInTransit: number;
+  quantityReceived: number;
+  expectedArrivalUtc?: string | null;
+  shipmentStatus: string;
+};
+
+export type Batch = {
+  id: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  warehouseId: string;
+  lotNumber: string;
+  shipmentId?: string | null;
+  quantityReceived: number;
+  quantitySold: number;
+  quantityAdjusted: number;
+  quantityRemaining: number;
+  rmbCostPerUnit: number;
+  fxRate: number;
+  landedCostPerUnit: number;
+  allocatedFreightPerUnit: number;
+  allocatedCustomsPerUnit: number;
+};
+
+/** One customer's open receivable in the Market Due dashboard. */
+export type CustomerDueRow = {
+  customerId: string | null;
+  customerName: string;
+  orderCount: number;
+  invoiced: number;
+  received: number;
+  outstanding: number;
+  oldestDueUtc?: string | null;
+};
+
+export type AgeingBucket = {
+  bucket: string;
+  amount: number;
+  count: number;
+};
+
+export type MarketDueSummary = {
+  totalOutstanding: number;
+  totalInvoiced: number;
+  totalReceived: number;
+  customerCount: number;
+  rows: CustomerDueRow[];
+  ageing: AgeingBucket[];
+};
+
+export type LedgerEntry = {
+  id: string;
+  type: string;
+  reference: string;
+  atUtc: string;
+  debit: number;
+  credit: number;
+  balanceAfter: number;
+  note?: string | null;
+};
+
+export type CustomerLedger = {
+  customerId: string | null;
+  customerName: string;
+  invoiced: number;
+  received: number;
+  outstanding: number;
+  entries: LedgerEntry[];
+};
+
+/** China/supplier ledger row: RMB billed, paid, outstanding + BDT equivalent. */
+export type SupplierDueRow = {
+  supplierId: string;
+  supplierName: string;
+  billCount: number;
+  rmbBilled: number;
+  rmbPaid: number;
+  rmbOutstanding: number;
+  bdtOutstanding: number;
+  lastActivityUtc?: string | null;
+};
+
+export type ChinaLedgerSummary = {
+  totalRmbBilled: number;
+  totalRmbPaid: number;
+  totalRmbOutstanding: number;
+  totalBdtOutstanding: number;
+  defaultRate: number;
+  rows: SupplierDueRow[];
+};
+
+export type SupplierLedger = {
+  supplierId: string;
+  supplierName: string;
+  billed: number;
+  paid: number;
+  outstanding: number;
+  entries: LedgerEntry[];
+};
+
+export type StatementLine = {
+  date: string;
+  type: string;
+  reference: string;
+  party: string;
+  debit: number;
+  credit: number;
+  balance: number;
+  note?: string | null;
+};
+
+export type AccountStatement = {
+  accountHead: string;
+  fromUtc: string;
+  toUtc: string;
+  openingBalance: number;
+  totalDebit: number;
+  totalCredit: number;
+  closingBalance: number;
+  lines: StatementLine[];
+};
+
+export type ExpenseCategory = {
+  id: string;
+  name: string;
+  code?: string | null;
+  isActive: boolean;
+  sortOrder: number;
+  expenseCount: number;
+};
+
+export type ExpenseSummaryBucket = {
+  period: string;
+  total: number;
+  count: number;
+};
+
+export type ExpenseSummary = {
+  total: number;
+  count: number;
+  byPeriod: ExpenseSummaryBucket[];
+  byCategory: ExpenseSummaryBucket[];
+};
+
+export type CapitalEntry = {
+  id: string;
+  type: "OpeningCapital" | "AdditionalCapital" | "Withdrawal";
+  amount: number;
+  method: string;
+  party?: string | null;
+  occurredAtUtc: string;
+  note?: string | null;
+};
+
+export type CapitalSummary = {
+  openingCapital: number;
+  additionalCapital: number;
+  totalWithdrawn: number;
+  totalInvested: number;
+  stockValue: number;
+  marketDue: number;
+  cashBalance: number;
+  bankBalance: number;
+  entryCount: number;
+};
+
+export type FundTransfer = {
+  id: string;
+  fromAccount: string;
+  toAccount: string;
+  amount: number;
+  currencyCode: string;
+  fxRate: number;
+  bdtAmount: number;
+  transferredAtUtc: string;
+  reference?: string | null;
+  note?: string | null;
+};
+
+export type ReconciliationLine = {
+  id: string;
+  variantId: string;
+  sku: string;
+  productName: string;
+  openingQty: number;
+  receivedQty: number;
+  soldQty: number;
+  returnedQty: number;
+  adjustedQty: number;
+  transferredQty: number;
+  expectedClosing: number;
+  physicalCount: number;
+  difference: number;
+  reason?: string | null;
+  responsibleUserId?: string | null;
+};
+
+export type Reconciliation = {
+  id: string;
+  dateUtc: string;
+  warehouseId: string;
+  warehouseName: string;
+  status: "Draft" | "Submitted" | "Approved" | "Rejected";
+  notes?: string | null;
+  totalExpected: number;
+  totalPhysical: number;
+  totalDifference: number;
+  approvalRequestId?: string | null;
+  submittedAtUtc?: string | null;
+  approvedAtUtc?: string | null;
+  lines: ReconciliationLine[];
+};
+
+/** Count sheet preview before saving (spec §12). */
+export type ComputedReconciliationLine = {
+  variantId: string;
+  sku: string;
+  productName: string;
+  openingQty: number;
+  receivedQty: number;
+  soldQty: number;
+  returnedQty: number;
+  adjustedQty: number;
+  transferredQty: number;
+  expectedClosing: number;
+};
+
+export type ProfitLossRow = {
+  period: string;
+  sales: number;
+  cogs: number;
+  grossProfit: number;
+  expenses: number;
+  netProfit: number;
+  orders: number;
+  units: number;
+};
+
+export type ProfitLossReport = {
+  fromUtc: string;
+  toUtc: string;
+  period: string;
+  sales: number;
+  cogs: number;
+  grossProfit: number;
+  expenses: number;
+  netProfit: number;
+  grossMarginPct: number;
+  netMarginPct: number;
+  orders: number;
+  units: number;
+  rows: ProfitLossRow[];
+};
+
+export type ProductProfitRow = {
+  variantId: string;
+  sku: string;
+  productName: string;
+  unitsSold: number;
+  price: number;
+  revenue: number;
+  cogs: number;
+  profit: number;
+  profitPerUnit: number;
+  marginPct: number;
+};
+
+/* ---------------------------------------------------------------- Memos, employees & salary */
+
+export type MemoStatus = "Draft" | "Confirmed" | "Cancelled";
+
+export type MemoLine = {
+  id: string;
+  variantId?: string | null;
+  productName: string;
+  sku: string;
+  quantity: number;
+  unitPrice: number;
+  discountAmount: number;
+  lineTotal: number;
+};
+
+export type Memo = {
+  id: string;
+  memoNumber: string;
+  customerId?: string | null;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  dateUtc: string;
+  status: MemoStatus;
+  subtotal: number;
+  discountTotal: number;
+  total: number;
+  notes?: string | null;
+  confirmedAtUtc?: string | null;
+  cancelledAtUtc?: string | null;
+  generatedOrderId?: string | null;
+  invoiceId?: string | null;
+  generatedOrderNumber?: string | null;
+  items: MemoLine[];
+};
+
+export type MemoLineInput = {
+  variantId: string | null;
+  productName: string;
+  sku: string | null;
+  quantity: number;
+  unitPrice: number;
+  discountAmount: number;
+};
+
+export type MemoInput = {
+  customerId: string | null;
+  customerName: string;
+  customerPhone: string | null;
+  customerEmail: string | null;
+  dateUtc: string | null;
+  notes: string | null;
+  lines: MemoLineInput[];
+};
+
+export type Employee = {
+  id: string;
+  name: string;
+  phone?: string | null;
+  email?: string | null;
+  designation?: string | null;
+  department?: string | null;
+  joinedAtUtc?: string | null;
+  monthlySalary: number;
+  isActive: boolean;
+  address?: string | null;
+  notes?: string | null;
+  totalPaid: number;
+  totalAdvance: number;
+  pendingAmount: number;
+  lastPaidAtUtc?: string | null;
+};
+
+export type EmployeeInput = {
+  name: string;
+  phone: string | null;
+  email: string | null;
+  designation: string | null;
+  department: string | null;
+  joinedAtUtc: string | null;
+  monthlySalary: number;
+  isActive: boolean;
+  address: string | null;
+  notes: string | null;
+};
+
+export type SalaryKind = "Salary" | "Advance" | "Bonus";
+export type SalaryStatus = "Pending" | "Paid" | "Cancelled";
+
+export type SalaryPayment = {
+  id: string;
+  employeeId: string;
+  employeeName: string;
+  kind: SalaryKind;
+  period?: string | null;
+  amount: number;
+  status: SalaryStatus;
+  method: string;
+  paidAtUtc?: string | null;
+  note?: string | null;
+  expenseId?: string | null;
+};
+
+export type EmployeeLedger = {
+  employeeId: string;
+  name: string;
+  designation?: string | null;
+  monthlySalary: number;
+  totalPaid: number;
+  totalAdvance: number;
+  pendingAmount: number;
+  lines: SalaryPayment[];
+};
+
+/* ---------------------------------------------------------------- Phase 7 management reports */
+
+export type TopLedgerCustomer = {
+  id?: string | null;
+  name: string;
+  orders: number;
+  invoiced: number;
+  received: number;
+  outstanding: number;
+};
+
+export type TopLedgerSupplier = {
+  id: string;
+  name: string;
+  bills: number;
+  rmbBilled: number;
+  rmbPaid: number;
+  rmbOutstanding: number;
+  bdtOutstanding: number;
+};
+
+export type TopLedgerEmployee = {
+  id: string;
+  name: string;
+  designation?: string | null;
+  paid: number;
+  advance: number;
+  pending: number;
+  lastPaidAtUtc?: string | null;
+};
+
+export type AllLedgersReport = {
+  customers: TopLedgerCustomer[];
+  suppliers: TopLedgerSupplier[];
+  employees: TopLedgerEmployee[];
+  totalReceivable: number;
+  totalSupplierDueBdt: number;
+  totalEmployeePending: number;
+};
+
+export type MoneyFlowLine = {
+  id: string;
+  atUtc: string;
+  kind: "Receipt" | "Payment";
+  source: string;
+  reference: string;
+  counterparty?: string | null;
+  method: string;
+  amount: number;
+};
+
+export type ReceiptsPaymentsReport = {
+  fromUtc: string;
+  toUtc: string;
+  totalReceipts: number;
+  totalPayments: number;
+  net: number;
+  receiptCount: number;
+  paymentCount: number;
+  lines: MoneyFlowLine[];
+};
+
+export type BalanceLine = {
+  label: string;
+  amount: number;
+};
+
+export type BalanceStatement = {
+  stockValue: number;
+  cashBalance: number;
+  bankBalance: number;
+  receivables: number;
+  supplierPayable: number;
+  salaryPayable: number;
+  capitalInvested: number;
+  netPosition: number;
+  asOfUtc: string;
+  assets: BalanceLine[];
+  liabilities: BalanceLine[];
+  equity: BalanceLine[];
 };

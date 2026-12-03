@@ -37,12 +37,11 @@ export default function NewProductPage() {
       <div>
         <Link
           href="/products"
-          className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to products
         </Link>
         <PageHeader
-          eyebrow="Catalog"
           title="New product"
           description="Create the product record first. Variants are generated automatically and can be refined later."
         >

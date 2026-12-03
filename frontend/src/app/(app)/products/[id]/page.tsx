@@ -97,12 +97,11 @@ export default function ProductDetailPage() {
       <div>
         <Link
           href="/products"
-          className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to products
         </Link>
         <PageHeader
-          eyebrow="Product"
           title={data.name}
           description={`${data.sku} · ${data.categoryName ?? "Uncategorized"}`}
         >
@@ -127,13 +126,13 @@ export default function ProductDetailPage() {
                 <button
                   type="button"
                   onClick={() => setLightboxUrl(data.images[0])}
-                  className="flex h-32 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-[#faf9f5] sm:w-32"
+                  className="flex h-32 w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-surface-hover sm:w-32"
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={data.images[0]} alt={data.name} className="h-full w-full object-cover" />
                 </button>
               ) : (
-                <div className="flex h-32 w-full shrink-0 items-center justify-center rounded-xl border border-dashed border-line-strong bg-[#faf9f5] text-[#a3a79a] sm:w-32">
+                <div className="flex h-32 w-full shrink-0 items-center justify-center rounded-xl border border-dashed border-line-strong bg-surface-hover text-muted sm:w-32">
                   <Icon name="box" size={34} />
                 </div>
               )}
@@ -186,14 +185,14 @@ export default function ProductDetailPage() {
                       <TD>
                         <p className="text-[12.5px] font-medium">{variant.name}</p>
                         {variant.isDefault && (
-                          <p className="mt-0.5 text-[10px] text-muted">Default variant</p>
+                          <p className="mt-0.5 text-[12px] text-muted">Default variant</p>
                         )}
                         {attrs.length > 0 && (
                           <div className="mt-1 flex flex-wrap gap-1">
                             {attrs.map(([k, v]) => (
                               <span
                                 key={k}
-                                className="rounded border border-line bg-[#faf9f5] px-1.5 py-0.5 text-[9.5px] text-muted"
+                                className="rounded border border-line bg-surface-hover px-1.5 py-0.5 text-[12px] text-muted"
                               >
                                 {k}: {v}
                               </span>
@@ -201,7 +200,7 @@ export default function ProductDetailPage() {
                           </div>
                         )}
                       </TD>
-                    <TD className="font-mono text-[10.5px] text-muted">{variant.sku}</TD>
+                    <TD className="font-mono text-[11px] text-muted">{variant.sku}</TD>
                     <TD align="right" className="num text-[12px]">
                       {currency(variant.price, data.currencyCode)}
                     </TD>
@@ -257,12 +256,12 @@ export default function ProductDetailPage() {
                 <tbody>
                   {history.data.map((change, index) => (
                     <TR key={`${change.variantId}-${change.changedAtUtc}-${index}`}>
-                      <TD className="whitespace-nowrap text-[11px] text-muted">
+                      <TD className="whitespace-nowrap text-[12px] text-muted">
                         {dateTime(change.changedAtUtc)}
                       </TD>
                       <TD>
                         <p className="text-[12px] font-medium">{change.variantName}</p>
-                        <p className="mt-0.5 font-mono text-[10px] text-muted">{change.sku}</p>
+                        <p className="mt-0.5 font-mono text-[11px] text-muted">{change.sku}</p>
                       </TD>
                       <TD align="right" className="num text-[12px] text-muted">
                         {currency(change.oldPrice, data.currencyCode)}
@@ -270,14 +269,14 @@ export default function ProductDetailPage() {
                       <TD align="right">
                         <span
                           className={`num text-[12px] font-medium ${
-                            change.newPrice >= change.oldPrice ? "text-emerald-700" : "text-rose-600"
+                            change.newPrice >= change.oldPrice ? "text-emerald-700" : "text-rose-700"
                           }`}
                         >
                           {currency(change.newPrice, data.currencyCode)}
                         </span>
                       </TD>
-                      <TD className="text-[11.5px] text-muted">{change.reason ?? "—"}</TD>
-                      <TD className="text-[11.5px] text-muted">{change.changedBy ?? "System"}</TD>
+                      <TD className="text-[12px] text-muted">{change.reason ?? "—"}</TD>
+                      <TD className="text-[12px] text-muted">{change.changedBy ?? "System"}</TD>
                     </TR>
                   ))}
                 </tbody>
@@ -303,11 +302,11 @@ export default function ProductDetailPage() {
                     key={`${image}-${idx}`}
                     type="button"
                     onClick={() => setLightboxUrl(image)}
-                    className="group relative flex h-32 items-center justify-center overflow-hidden rounded-lg border border-line bg-[#faf9f5] text-[10px] text-muted transition-all hover:border-brand"
+                    className="group relative flex h-32 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-hover text-[12px] text-muted transition-all hover:border-brand"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={image} alt={`${data.name} ${idx + 1}`} className="h-full w-full object-cover" />
-                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-left font-mono text-[9.5px] text-white opacity-0 transition-opacity group-hover:opacity-100">
+                    <span className="absolute inset-x-0 bottom-0 truncate bg-black/55 px-2 py-1 text-left font-mono text-[11px] text-white opacity-0 transition-opacity group-hover:opacity-100">
                       {image}
                     </span>
                   </button>
@@ -332,7 +331,7 @@ export default function ProductDetailPage() {
                 </div>
               }
             />
-            <CardBody className="divide-y divide-[#efede5] py-0">
+            <CardBody className="divide-y divide-line-faint py-0">
               <InfoRow label="Base price" value={currency(data.basePrice, data.currencyCode)} />
               <InfoRow label="Cost price" value={currency(data.costPrice, data.currencyCode)} />
               <InfoRow
@@ -344,7 +343,7 @@ export default function ProductDetailPage() {
             </CardBody>
             <div className="px-5 pb-4 pt-2">
               <ProgressBar value={Math.max(0, margin)} max={100} tone={margin > 25 ? "brand" : "amber"} />
-              <p className="mt-1.5 text-[10px] text-muted">Margin at base price, before discounts and tax.</p>
+              <p className="mt-1.5 text-[12px] text-muted">Margin at base price, before discounts and tax.</p>
             </div>
           </Card>
 
@@ -352,20 +351,20 @@ export default function ProductDetailPage() {
             <CardHeader title="Inventory" />
             <CardBody className="space-y-4">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-[#faf9f5] px-2 py-3">
+                <div className="rounded-lg bg-surface-hover px-2 py-3">
                   <p className="num text-lg font-semibold">{number(data.totalOnHand)}</p>
-                  <p className="mt-0.5 text-[10px] text-muted">On hand</p>
+                  <p className="mt-0.5 text-[12px] text-muted">On hand</p>
                 </div>
-                <div className="rounded-lg bg-[#faf9f5] px-2 py-3">
+                <div className="rounded-lg bg-surface-hover px-2 py-3">
                   <p className="num text-lg font-semibold">{number(data.totalReserved)}</p>
-                  <p className="mt-0.5 text-[10px] text-muted">Reserved</p>
+                  <p className="mt-0.5 text-[12px] text-muted">Reserved</p>
                 </div>
                 <div className="rounded-lg bg-brand-soft px-2 py-3">
                   <p className="num text-lg font-semibold text-brand">{number(available)}</p>
-                  <p className="mt-0.5 text-[10px] text-brand/70">Available</p>
+                  <p className="mt-0.5 text-[12px] text-brand">Available</p>
                 </div>
               </div>
-              <p className="rounded-lg border border-dashed border-line-strong px-3 py-2 text-[10.5px] leading-relaxed text-muted">
+              <p className="rounded-lg border border-dashed border-line-strong px-3 py-2 text-[12px] leading-relaxed text-muted">
                 Stock is held per warehouse. Movements are immutable and recorded against variants.
               </p>
             </CardBody>
@@ -373,7 +372,7 @@ export default function ProductDetailPage() {
 
           <Card>
             <CardHeader title="Organization" />
-            <CardBody className="divide-y divide-[#efede5] py-0">
+            <CardBody className="divide-y divide-line-faint py-0">
               <InfoRow label="Category" value={data.categoryName ?? "Uncategorized"} />
               <InfoRow label="Brand" value={data.brandName ?? "No brand"} />
               <InfoRow label="Slug" value={<span className="font-mono text-[11px]">{data.slug}</span>} />
@@ -387,8 +386,8 @@ export default function ProductDetailPage() {
           <Card>
             <CardHeader title="SEO" />
             <CardBody className="space-y-2">
-              <p className="text-[11px] font-medium text-ink-soft">{data.seoTitle ?? data.name}</p>
-              <p className="text-[11px] leading-relaxed text-muted">
+              <p className="text-[12px] font-medium text-ink-soft">{data.seoTitle ?? data.name}</p>
+              <p className="text-[12px] leading-relaxed text-muted">
                 {data.seoDescription ?? "No SEO description set."}
               </p>
             </CardBody>
@@ -411,7 +410,7 @@ export default function ProductDetailPage() {
           <div className="flex flex-col items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={lightboxUrl} alt={data.name} className="max-h-[60vh] rounded-lg object-contain" />
-            <p className="break-all font-mono text-[10.5px] text-muted">{lightboxUrl}</p>
+            <p className="break-all font-mono text-[11px] text-muted">{lightboxUrl}</p>
           </div>
         )}
       </Modal>

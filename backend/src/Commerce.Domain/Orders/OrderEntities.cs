@@ -74,5 +74,6 @@ public class OrderReturn : WorkspaceEntity
     public ReturnStatus Status { get; set; } = ReturnStatus.Requested;
     public decimal RefundAmount { get; set; }
     public string? ItemsJson { get; set; }
+    public Guid? ApprovalRequestId { get; set; }
     public DateTime? ProcessedAtUtc { get; set; }
 }

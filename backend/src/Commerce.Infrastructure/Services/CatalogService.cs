@@ -61,6 +61,7 @@ public sealed record BrandView(Guid Id, string Name, string Slug, string? LogoUr
 public sealed record CsvImportResult(int Created, int Updated, int Skipped, IReadOnlyList<string> Errors);
 public sealed record PriceChangeView(Guid VariantId, string VariantName, string Sku, decimal OldPrice,
     decimal NewPrice, string? Reason, string? ChangedBy, DateTime ChangedAtUtc);
+public sealed record BulkProductAction(IReadOnlyList<Guid> Ids, string Action);
 
 public sealed class CatalogService
 {
@@ -416,8 +417,51 @@ public sealed class CatalogService
         await _db.SaveChangesAsync(ct);
     }
 
-    // ---------------- Categories ----------------
+    public async Task<BulkResult> BulkAsync(BulkProductAction action, CancellationToken ct = default)
+    {
+        if (action.Ids is null || action.Ids.Count == 0)
+            throw new DomainException(DomainErrors.Validation, "Select at least one product.");
+        var ids = action.Ids.Distinct().ToList();
+        var products = await _db.Products.Where(p => ids.Contains(p.Id) && !p.IsDeleted).ToListAsync(ct);
+        if (products.Count == 0)
+            throw new DomainException(DomainErrors.NotFound, "None of the selected products are available.");
 
+        var variants = await _db.ProductVariants.Where(v => ids.Contains(v.ProductId)).ToListAsync(ct);
+        var mode = action.Action?.Trim().ToLowerInvariant();
+        foreach (var product in products)
+        {
+            switch (mode)
+            {
+                case "activate":
+                    product.Status = ProductStatus.Active;
+                    foreach (var variant in variants.Where(v => v.ProductId == product.Id))
+                        variant.IsActive = true;
+                    break;
+                case "archive":
+                    product.Status = ProductStatus.Archived;
+                    foreach (var variant in variants.Where(v => v.ProductId == product.Id))
+                        variant.IsActive = false;
+                    break;
+                case "delete":
+                    product.IsDeleted = true;
+                    product.Status = ProductStatus.Archived;
+                    foreach (var variant in variants.Where(v => v.ProductId == product.Id))
+                        variant.IsActive = false;
+                    break;
+                default:
+                    throw new DomainException(DomainErrors.Validation,
+                        "Use action 'activate', 'archive' or 'delete' for product bulk actions.");
+            }
+            _outbox.Enqueue("commerce.product.updated", product.Id.ToString(),
+                new { productId = product.Id, status = product.Status.ToString() });
+        }
+
+        _audit.Record($"product.bulk_{mode}", "Product", string.Join(",", ids), $"{products.Count} product(s)");
+        await _db.SaveChangesAsync(ct);
+        return new BulkResult(products.Count, []);
+    }
+
+    // ---------------- Categories ----------------
     public async Task<IReadOnlyList<CategoryView>> ListCategoriesAsync(CancellationToken ct = default)
     {
         var categories = await _db.Categories.AsNoTracking().OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct);
@@ -555,8 +599,8 @@ public sealed class CatalogService
             var stockQty = variants.Where(v => v.Value == p.Id).Sum(v => stock.GetValueOrDefault(v.Key));
             sb.AppendLine(string.Join(",",
                 Csv(p.Sku), Csv(p.Name),
-                Csv(p.CategoryId is not null ? categories.GetValueOrDefault(p.CategoryId.Value) : ""),
-                Csv(p.BrandId is not null ? brands.GetValueOrDefault(p.BrandId.Value) : ""),
+                Csv(p.CategoryId is not null ? categories.GetValueOrDefault(p.CategoryId.Value) ?? "" : ""),
+                Csv(p.BrandId is not null ? brands.GetValueOrDefault(p.BrandId.Value) ?? "" : ""),
                 p.BasePrice.ToString("0.00"), p.CostPrice.ToString("0.00"),
                 stockQty, p.Status, Csv(p.ShortDescription ?? "")));
         }

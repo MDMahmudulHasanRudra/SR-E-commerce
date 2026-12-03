@@ -33,6 +33,12 @@ public static class PurchasingEndpoints
             var po = await service.CreatePurchaseOrderAsync(input, ct);
             return Results.Created($"/api/v1/purchase-orders/{po.Id}", po);
         }).RequireAuthorization("Manager");
+        purchaseOrders.MapPost("/reorder-draft", async (ReorderDraftInput input, PurchasingService service,
+            CancellationToken ct) =>
+        {
+            var result = await service.CreateReorderDraftAsync(input, ct);
+            return Results.Created($"/api/v1/purchase-orders/{result.PurchaseOrder.Id}", result);
+        }).RequireAuthorization("Manager");
         purchaseOrders.MapPost("/{id:guid}/order", async (Guid id, PurchasingService service, CancellationToken ct) =>
             Results.Ok(await service.MarkOrderedAsync(id, ct))).RequireAuthorization("Manager");
         purchaseOrders.MapPost("/{id:guid}/receive", async (Guid id, ReceiveInput input, PurchasingService service, CancellationToken ct) =>

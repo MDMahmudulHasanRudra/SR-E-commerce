@@ -25,6 +25,8 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
     public RecordingWebhookHandler Webhooks { get; } = new();
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(),
         $"commerce-tests-{Guid.NewGuid():N}.db");
+    public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(),
+        $"commerce-media-{Guid.NewGuid():N}");
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -43,7 +45,8 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
                 ["Auth:SigningKey"] = "test-signing-key-that-is-long-enough-for-hs256",
                 ["GetAssist:ProvisioningSecret"] = ProvisioningSecret,
                 ["GetAssist:EventDispatchSeconds"] = "3600",
-                ["RateLimiting:Enabled"] = "false"
+                ["RateLimiting:Enabled"] = "false",
+                ["Media:RootPath"] = MediaRoot
             });
         });
 
@@ -70,6 +73,15 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
         catch (IOException)
         {
             // SQLite may still hold the file briefly on Windows; OS cleanup is enough.
+        }
+
+        try
+        {
+            if (Directory.Exists(MediaRoot)) Directory.Delete(MediaRoot, true);
+        }
+        catch (IOException)
+        {
+            // Uploaded test files are cleaned up by the OS if still locked.
         }
     }
 }

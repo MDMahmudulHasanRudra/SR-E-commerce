@@ -18,6 +18,16 @@ public static class DependencyInjection
         services.Configure<IntegrationOptions>(config.GetSection("GetAssist"));
         services.Configure<HostPlatformOptions>(config.GetSection("HostPlatform"));
 
+        services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            var configured = configuration["Media:RootPath"];
+            var root = string.IsNullOrWhiteSpace(configured)
+                ? Path.Combine(Directory.GetCurrentDirectory(), "App_Data", "media")
+                : Path.GetFullPath(configured);
+            return new MediaOptions { RootPath = root };
+        });
+
         var bootProvider = config["Database:Provider"]?.Trim().ToLowerInvariant() ?? "postgres";
         var bootConnectionString = config.GetConnectionString("Default")
             ?? "Host=localhost;Port=5433;Database=commerce;Username=commerce;Password=commerce";
@@ -50,8 +60,19 @@ public static class DependencyInjection
         services.AddScoped<OrderService>();
         services.AddScoped<PaymentService>();
         services.AddScoped<PurchasingService>();
+        services.AddScoped<LedgerService>();
+        services.AddScoped<LandedCostService>();
+        services.AddScoped<DueService>();
+        services.AddScoped<ReconciliationService>();
+        services.AddScoped<FundService>();
+        services.AddScoped<ProfitAndLossService>();
+        services.AddScoped<MemoService>();
+        services.AddScoped<HrService>();
+        services.AddScoped<ManagementReportService>();
         services.AddScoped<ReportingService>();
         services.AddScoped<SettingsService>();
+        services.AddScoped<NotificationService>();
+        services.AddScoped<MediaService>();
         services.AddScoped<ApiKeyService>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<HostSignInService>();

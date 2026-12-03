@@ -2,7 +2,14 @@
 
 import { useId, useMemo, useState } from "react";
 
-export const CHART_COLORS = ["#1d5d45", "#c3a94e", "#7f9470", "#cf7a55", "#7086a8", "#a07fa8"];
+export const CHART_COLORS = [
+  "var(--chart-1)",
+  "var(--chart-2)",
+  "var(--chart-3)",
+  "var(--chart-4)",
+  "var(--chart-5)",
+  "var(--chart-6)",
+];
 
 function niceMax(value: number): number {
   if (value <= 0) return 1;
@@ -45,7 +52,7 @@ export type ChartPoint = { label: string; value: number };
 export function AreaChart({
   data,
   height = 260,
-  color = "#1d5d45",
+  color = "var(--chart-1)",
   formatValue = (value: number) => String(value),
   showGrid = true,
 }: {
@@ -115,7 +122,7 @@ export function AreaChart({
                   x2={width - pad.right}
                   y1={y}
                   y2={y}
-                  stroke="#e8e6dd"
+                  stroke="var(--line)"
                   strokeWidth="1"
                   strokeDasharray={ratio === 1 ? undefined : "3 5"}
                 />
@@ -123,8 +130,7 @@ export function AreaChart({
                   x={pad.left - 10}
                   y={y + 4}
                   textAnchor="end"
-                  className="fill-[#9a9d92] text-[10px]"
-                  style={{ fontSize: 10 }}
+                  style={{ fontSize: 10, fill: "var(--muted)" }}
                 >
                   {formatValue(max * (1 - ratio))}
                 </text>
@@ -140,10 +146,10 @@ export function AreaChart({
               x2={points[hover].x}
               y1={pad.top}
               y2={pad.top + innerH}
-              stroke="#b9b6a9"
+              stroke="var(--line-strong)"
               strokeDasharray="3 4"
             />
-            <circle cx={points[hover].x} cy={points[hover].y} r="5" fill="#fff" stroke={color} strokeWidth="2.5" />
+            <circle cx={points[hover].x} cy={points[hover].y} r="5" fill="var(--surface)" stroke={color} strokeWidth="2.5" />
           </g>
         )}
         {labelIndexes.map((index) => (
@@ -152,8 +158,7 @@ export function AreaChart({
             x={points[index]?.x ?? 0}
             y={height - 8}
             textAnchor={index === 0 ? "start" : index === data.length - 1 ? "end" : "middle"}
-            className="fill-[#8d9186]"
-            style={{ fontSize: 10 }}
+            style={{ fontSize: 10, fill: "var(--muted)" }}
           >
             {shortLabel(data[index]?.label ?? "")}
           </text>
@@ -161,7 +166,7 @@ export function AreaChart({
       </svg>
       {hover !== null && data[hover] && (
         <div
-          className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-line bg-white px-2.5 py-1.5 text-xs shadow-lg"
+          className="pointer-events-none absolute z-10 -translate-x-1/2 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs shadow-lg"
           style={{
             left: `${((points[hover].x / width) * 100).toFixed(2)}%`,
             top: 0,
@@ -178,8 +183,8 @@ export function AreaChart({
 export function BarChart({
   data,
   height = 240,
-  color = "#1d5d45",
-  secondaryColor = "#d8d5c8",
+  color = "var(--chart-1)",
+  secondaryColor = "var(--line-strong)",
   formatValue = (value: number) => String(value),
   secondaryLabel,
 }: {
@@ -214,10 +219,10 @@ export function BarChart({
                 x2={width - pad.right}
                 y1={y}
                 y2={y}
-                stroke="#e8e6dd"
+                stroke="var(--line)"
                 strokeDasharray={ratio === 1 ? undefined : "3 5"}
               />
-              <text x={pad.left - 10} y={y + 4} textAnchor="end" style={{ fontSize: 10 }} fill="#9a9d92">
+              <text x={pad.left - 10} y={y + 4} textAnchor="end" style={{ fontSize: 10, fill: "var(--muted)" }}>
                 {formatValue(max * (1 - ratio))}
               </text>
             </g>
@@ -253,8 +258,7 @@ export function BarChart({
                   x={groupX}
                   y={height - 8}
                   textAnchor="middle"
-                  style={{ fontSize: 10 }}
-                  fill="#8d9186"
+                  style={{ fontSize: 10, fill: "var(--muted)" }}
                 >
                   {shortLabel(point.label)}
                 </text>
@@ -264,7 +268,7 @@ export function BarChart({
         })}
       </svg>
       {hasSecondary && secondaryLabel && (
-        <div className="mt-1 flex items-center justify-center gap-2 text-[11px] text-muted">
+        <div className="mt-1 flex items-center justify-center gap-2 text-[12px] text-muted">
           <span className="inline-block h-2 w-2 rounded-sm" style={{ background: color }} />
           <span>{secondaryLabel}</span>
           <span className="inline-block h-2 w-2 rounded-sm" style={{ background: secondaryColor }} />
@@ -302,7 +306,7 @@ export function Donut({
             cy={size / 2}
             r={radius}
             fill="none"
-            stroke="#f0eee6"
+            stroke="var(--surface-sunken)"
             strokeWidth={thickness}
           />
           {total > 0 &&
@@ -329,7 +333,7 @@ export function Donut({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="num text-xl font-semibold tracking-tight">{centerValue ?? total}</span>
-          {centerLabel && <span className="mt-0.5 text-[11px] text-muted">{centerLabel}</span>}
+          {centerLabel && <span className="mt-0.5 text-[12px] text-muted">{centerLabel}</span>}
         </div>
       </div>
       <ul className="min-w-0 flex-1 space-y-2.5">
@@ -351,7 +355,7 @@ export function Donut({
 
 export function Sparkline({
   data,
-  color = "#1d5d45",
+  color = "var(--chart-1)",
   height = 36,
   width = 120,
   fill = false,
@@ -403,14 +407,14 @@ export function ProgressBar({
 }) {
   const pct = Math.max(0, Math.min(100, (value / Math.max(max, 1)) * 100));
   const colors: Record<string, string> = {
-    brand: "#1d5d45",
-    amber: "#d99a2b",
-    rose: "#d2604c",
-    blue: "#5b7fb8",
-    zinc: "#9b9e93",
+    brand: "var(--brand)",
+    amber: "var(--chart-2)",
+    rose: "var(--chart-4)",
+    blue: "var(--chart-5)",
+    zinc: "var(--muted)",
   };
   return (
-    <div className={`h-1.5 w-full overflow-hidden rounded-full bg-[#eeece4] ${className}`}>
+    <div className={`h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken ${className}`}>
       <div
         className="h-full rounded-full transition-[width] duration-500"
         style={{ width: `${pct}%`, background: colors[tone] }}

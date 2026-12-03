@@ -28,9 +28,12 @@ public sealed record GoodsReceiptView(Guid Id, DateTime ReceivedAtUtc, Guid Ware
 public sealed record ReceiveLineInput(Guid PurchaseOrderItemId, int Quantity);
 public sealed record ReceiveInput(Guid WarehouseId, IReadOnlyList<ReceiveLineInput> Lines, string? Notes);
 public sealed record SupplierPaymentInput(Guid SupplierId, Guid? PurchaseOrderId, decimal Amount, string Method,
-    string? Reference, DateTime? PaidAtUtc = null);
+    string? Reference, DateTime? PaidAtUtc = null, string? CurrencyCode = null, decimal? FxRate = null);
 public sealed record SupplierPaymentView(Guid Id, Guid SupplierId, string SupplierName, Guid? PurchaseOrderId,
-    decimal Amount, string Method, string? Reference, DateTime PaidAtUtc);
+    decimal Amount, string CurrencyCode, decimal FxRate, decimal BdtAmount, string Method, string? Reference,
+    DateTime PaidAtUtc);
+public sealed record ReorderDraftInput(Guid SupplierId, Guid? WarehouseId);
+public sealed record ReorderDraftResult(PurchaseOrderView PurchaseOrder, int LineCount, int Skipped);
 
 public sealed class PurchasingService
 {
@@ -38,13 +41,16 @@ public sealed class PurchasingService
     private readonly AuditService _audit;
     private readonly OutboxService _outbox;
     private readonly InventoryService _inventory;
+    private readonly LedgerService _ledger;
 
-    public PurchasingService(CommerceDbContext db, AuditService audit, OutboxService outbox, InventoryService inventory)
+    public PurchasingService(CommerceDbContext db, AuditService audit, OutboxService outbox,
+        InventoryService inventory, LedgerService ledger)
     {
         _db = db;
         _audit = audit;
         _outbox = outbox;
         _inventory = inventory;
+        _ledger = ledger;
     }
 
     public async Task<IReadOnlyList<SupplierView>> ListSuppliersAsync(CancellationToken ct = default)
@@ -323,6 +329,23 @@ public sealed class PurchasingService
         var supplier = await _db.Suppliers.FirstOrDefaultAsync(s => s.Id == input.SupplierId, ct)
             ?? throw new DomainException(DomainErrors.NotFound, "Supplier not found.");
 
+        // Currency: explicit → purchase order's currency → workspace base.
+        var workspace = await _db.Workspaces.AsNoTracking()
+            .FirstAsync(w => w.Id == _db.CurrentWorkspaceId, ct);
+        var po = input.PurchaseOrderId is null
+            ? null
+            : await _db.PurchaseOrders.FirstOrDefaultAsync(p => p.Id == input.PurchaseOrderId, ct);
+        var currency = !string.IsNullOrWhiteSpace(input.CurrencyCode)
+            ? input.CurrencyCode!.Trim().ToUpperInvariant()
+            : po?.CurrencyCode ?? workspace.CurrencyCode;
+
+        // Per-transaction FX rate (spec §8): explicit → default rate → 1 for base currency.
+        var fx = input.FxRate is > 0
+            ? input.FxRate.Value
+            : currency == workspace.CurrencyCode
+                ? 1m
+                : await _ledger.GetRateAsync(currency, workspace.CurrencyCode, ct);
+
         var payment = new SupplierPayment
         {
             TenantId = _db.CurrentTenantId,
@@ -330,22 +353,23 @@ public sealed class PurchasingService
             SupplierId = supplier.Id,
             PurchaseOrderId = input.PurchaseOrderId,
             Amount = Money.Round(input.Amount),
+            CurrencyCode = currency,
+            FxRate = fx,
+            BdtAmount = Money.Round(input.Amount * fx),
             Method = string.IsNullOrWhiteSpace(input.Method) ? "bank" : input.Method,
             Reference = input.Reference,
             PaidAtUtc = input.PaidAtUtc ?? DateTime.UtcNow
         };
         _db.SupplierPayments.Add(payment);
 
-        if (input.PurchaseOrderId is not null)
-        {
-            var po = await _db.PurchaseOrders.FirstOrDefaultAsync(p => p.Id == input.PurchaseOrderId, ct);
-            if (po is not null) po.AmountPaid = Money.Round(po.AmountPaid + payment.Amount);
-        }
+        if (po is not null)
+            po.AmountPaid = Money.Round(po.AmountPaid + payment.Amount);
 
-        _audit.Record("supplier.paid", "Supplier", supplier.Id.ToString(), $"{payment.Amount:0.00}");
+        _audit.Record("supplier.paid", "Supplier", supplier.Id.ToString(), $"{payment.Amount:0.00} {currency}");
         await _db.SaveChangesAsync(ct);
         return new SupplierPaymentView(payment.Id, supplier.Id, supplier.Name, payment.PurchaseOrderId,
-            payment.Amount, payment.Method, payment.Reference, payment.PaidAtUtc);
+            payment.Amount, payment.CurrencyCode, payment.FxRate, payment.BdtAmount, payment.Method,
+            payment.Reference, payment.PaidAtUtc);
     }
 
     public async Task<IReadOnlyList<SupplierPaymentView>> ListSupplierPaymentsAsync(CancellationToken ct = default)
@@ -355,7 +379,61 @@ public sealed class PurchasingService
         var suppliers = await _db.Suppliers.AsNoTracking().Where(s => supplierIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id, s => s.Name, ct);
         return payments.Select(p => new SupplierPaymentView(p.Id, p.SupplierId, suppliers.GetValueOrDefault(p.SupplierId, ""),
-            p.PurchaseOrderId, p.Amount, p.Method, p.Reference, p.PaidAtUtc)).ToList();
+            p.PurchaseOrderId, p.Amount, p.CurrencyCode, p.FxRate, p.BdtAmount, p.Method, p.Reference,
+            p.PaidAtUtc)).ToList();
+    }
+
+    /// <summary>
+    /// Builds one draft purchase order from every variant at or below its reorder point,
+    /// skipping variants that already sit on an open purchase order.
+    /// </summary>
+    public async Task<ReorderDraftResult> CreateReorderDraftAsync(ReorderDraftInput input,
+        CancellationToken ct = default)
+    {
+        if (!await _db.Suppliers.AnyAsync(s => s.Id == input.SupplierId && s.IsActive, ct))
+            throw new DomainException(DomainErrors.NotFound, "Choose an active supplier.");
+
+        var rows = await (from s in _db.StockItems.AsNoTracking()
+                          join v in _db.ProductVariants.AsNoTracking() on s.VariantId equals v.Id
+                          where v.IsActive && s.ReorderPoint > 0
+                              && s.QuantityOnHand - s.QuantityReserved <= s.ReorderPoint
+                              && (input.WarehouseId == null || s.WarehouseId == input.WarehouseId)
+                          select new { Stock = s, Variant = v }).ToListAsync(ct);
+        if (rows.Count == 0)
+            throw new DomainException(DomainErrors.Validation,
+                "No active variant is at or below its reorder point.");
+
+        var grouped = rows.GroupBy(r => r.Variant.Id).Select(g =>
+        {
+            var variant = g.First().Variant;
+            var available = g.Sum(x => x.Stock.QuantityOnHand - x.Stock.QuantityReserved);
+            var reorderPoint = g.Max(x => x.Stock.ReorderPoint);
+            var reorderQuantity = g.Max(x => x.Stock.ReorderQuantity);
+            var quantity = Math.Max(reorderQuantity, reorderPoint - available);
+            if (quantity <= 0) quantity = Math.Max(1, reorderPoint);
+            return new { Variant = variant, Quantity = quantity };
+        }).ToList();
+
+        var openPoIds = await _db.PurchaseOrders.AsNoTracking()
+            .Where(p => p.Status == PurchaseOrderStatus.Draft
+                || p.Status == PurchaseOrderStatus.Ordered
+                || p.Status == PurchaseOrderStatus.PartiallyReceived)
+            .Select(p => p.Id).ToListAsync(ct);
+        var alreadyOrdered = await _db.PurchaseOrderItems.AsNoTracking()
+            .Where(i => openPoIds.Contains(i.PurchaseOrderId))
+            .Select(i => i.VariantId).Distinct().ToListAsync(ct);
+
+        var candidates = grouped.Where(g => !alreadyOrdered.Contains(g.Variant.Id)).ToList();
+        var skipped = grouped.Count - candidates.Count;
+        if (candidates.Count == 0)
+            throw new DomainException(DomainErrors.Conflict,
+                "Every low-stock variant already appears on an open purchase order.");
+
+        var po = await CreatePurchaseOrderAsync(new PurchaseOrderInput(input.SupplierId, null, 0m,
+            "Auto-generated from low-stock thresholds",
+            candidates.Select(c => new PurchaseOrderLineInput(c.Variant.Id, c.Quantity, c.Variant.CostPrice))
+                .ToList()), ct);
+        return new ReorderDraftResult(po, candidates.Count, skipped);
     }
 
     private async Task<string> NextPoNumberAsync(CancellationToken ct)

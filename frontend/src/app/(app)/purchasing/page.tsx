@@ -7,6 +7,7 @@ import type {
   FinanceSummary,
   PurchaseOrderDetail,
   PurchaseOrderListItem,
+  ReorderDraftResult,
   StockRow,
   Supplier,
   SupplierPayment,
@@ -128,6 +129,11 @@ export default function PurchasingPage() {
 
   const [actionBusy, setActionBusy] = useState<string | null>(null);
 
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const [reorderSupplier, setReorderSupplier] = useState("");
+  const [reorderWarehouse, setReorderWarehouse] = useState("");
+  const [reorderBusy, setReorderBusy] = useState(false);
+
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, status]);
@@ -169,6 +175,39 @@ export default function PurchasingPage() {
       })),
     );
     push({ title: `Added ${unique.size} low-stock item(s)` });
+  }
+
+  function openReorder() {
+    setReorderSupplier(supplierList[0]?.id ?? "");
+    setReorderWarehouse("");
+    setReorderOpen(true);
+  }
+
+  async function createReorderDraft() {
+    if (!reorderSupplier) {
+      push({ tone: "error", title: "Choose a supplier for the draft" });
+      return;
+    }
+    setReorderBusy(true);
+    try {
+      const result = await api<ReorderDraftResult>("/api/v1/purchase-orders/reorder-draft", {
+        method: "POST",
+        body: { supplierId: reorderSupplier, warehouseId: reorderWarehouse || null },
+      });
+      await orders.reload();
+      push({
+        title: "Reorder draft created",
+        description: `${result.purchaseOrder.poNumber} · ${result.lineCount} line(s)${
+          result.skipped > 0 ? ` · ${result.skipped} skipped` : ""
+        }`,
+      });
+      setReorderOpen(false);
+      setDetailId(result.purchaseOrder.id);
+    } catch (cause) {
+      push({ tone: "error", title: "Could not build reorder draft", description: errorMessage(cause) });
+    } finally {
+      setReorderBusy(false);
+    }
   }
 
   function resetPo() {
@@ -392,12 +431,14 @@ export default function PurchasingPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Operations"
         title="Purchasing"
         description="Buy stock from suppliers, receive it into a warehouse and track what is still owed."
       >
         <Button variant="secondary" icon="wallet" onClick={() => openPayment()}>
           Pay supplier
+        </Button>
+        <Button variant="secondary" icon="refresh" onClick={openReorder}>
+          Reorder draft
         </Button>
         <Button variant="primary" icon="plus" onClick={openCreate}>
           New purchase order
@@ -406,26 +447,26 @@ export default function PurchasingPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Purchase orders</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Purchase orders</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(orders.data?.totalCount ?? 0)}</p>
-          <p className="mt-1 text-[10px] text-muted">In this workspace</p>
+          <p className="mt-1 text-[12px] text-muted">In this workspace</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Suppliers</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Suppliers</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(supplierList.length)}</p>
-          <p className="mt-1 text-[10px] text-muted">Active and inactive</p>
+          <p className="mt-1 text-[12px] text-muted">Active and inactive</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Payables</p>
-          <p className={`num mt-1 text-xl font-semibold leading-none ${payables > 0 ? "text-amber-600" : "text-ink"}`}>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Payables</p>
+          <p className={`num mt-1 text-xl font-semibold leading-none ${payables > 0 ? "text-amber-700" : "text-ink"}`}>
             {currency(payables)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">Outstanding to suppliers</p>
+          <p className="mt-1 text-[12px] text-muted">Outstanding to suppliers</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Paid to suppliers</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Paid to suppliers</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{currency(totalPaid)}</p>
-          <p className="mt-1 text-[10px] text-muted">{number(payments.data?.length ?? 0)} recorded payment(s)</p>
+          <p className="mt-1 text-[12px] text-muted">{number(payments.data?.length ?? 0)} recorded payment(s)</p>
         </Card>
       </div>
 
@@ -500,10 +541,10 @@ export default function PurchasingPage() {
                 <tbody>
                   {orders.data.items.map((order) => (
                     <TR key={order.id} onClick={() => setDetailId(order.id)}>
-                      <TD className="font-mono text-[11.5px] font-medium">{order.poNumber}</TD>
+                      <TD className="font-mono text-[12px] font-medium">{order.poNumber}</TD>
                       <TD className="max-w-[180px] truncate text-[12px] text-ink-soft">{order.supplierName}</TD>
-                      <TD className="whitespace-nowrap text-[11px] text-muted">{date(order.orderDateUtc)}</TD>
-                      <TD className="whitespace-nowrap text-[11px] text-muted">
+                      <TD className="whitespace-nowrap text-[12px] text-muted">{date(order.orderDateUtc)}</TD>
+                      <TD className="whitespace-nowrap text-[12px] text-muted">
                         {order.expectedDateUtc ? date(order.expectedDateUtc) : "—"}
                       </TD>
                       <TD align="right" className="num text-[12.5px] font-medium">
@@ -516,7 +557,7 @@ export default function PurchasingPage() {
                         <StatusBadge status={order.status} />
                       </TD>
                       <TD align="right">
-                        <Icon name="chevronRight" size={15} className="ml-auto text-[#b6b9ae]" />
+                        <Icon name="chevronRight" size={15} className="ml-auto text-muted" />
                       </TD>
                     </TR>
                   ))}
@@ -540,7 +581,7 @@ export default function PurchasingPage() {
         {tab === "suppliers" && (
           <>
             <div className="flex items-center justify-between border-b border-line px-4 py-3">
-              <p className="text-[11px] text-muted">Supplier records are workspace-scoped.</p>
+              <p className="text-[12px] text-muted">Supplier records are workspace-scoped.</p>
               <Button variant="secondary" size="sm" icon="plus" onClick={() => openSupplier()}>
                 New supplier
               </Button>
@@ -577,11 +618,11 @@ export default function PurchasingPage() {
                     <TR key={supplier.id} onClick={() => setSupplierView(supplier)}>
                       <TD>
                         <p className="text-[12.5px] font-medium text-ink">{supplier.name}</p>
-                        <p className="mt-0.5 max-w-[220px] truncate text-[10.5px] text-muted">{supplier.address ?? "No address"}</p>
+                        <p className="mt-0.5 max-w-[220px] truncate text-[12px] text-muted">{supplier.address ?? "No address"}</p>
                       </TD>
                       <TD>
-                        <p className="text-[11.5px] text-ink-soft">{supplier.contactName ?? "—"}</p>
-                        <p className="text-[10.5px] text-muted">{supplier.email ?? supplier.phone ?? "No contact details"}</p>
+                        <p className="text-[12px] text-ink-soft">{supplier.contactName ?? "—"}</p>
+                        <p className="text-[12px] text-muted">{supplier.email ?? supplier.phone ?? "No contact details"}</p>
                       </TD>
                       <TD align="right" className="num text-[12px]">
                         {supplier.openPurchaseOrders}
@@ -603,7 +644,7 @@ export default function PurchasingPage() {
                             type="button"
                             aria-label="Remove supplier"
                             onClick={() => setSupplierDelete(supplier)}
-                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                            className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                           >
                             <Icon name="trash" size={14} />
                           </button>
@@ -648,11 +689,11 @@ export default function PurchasingPage() {
                 {(payments.data ?? []).map((payment) => (
                   <TR key={payment.id}>
                     <TD className="text-[12px] font-medium text-ink">{payment.supplierName}</TD>
-                    <TD className="font-mono text-[10.5px] text-muted">
+                    <TD className="font-mono text-[11px] text-muted">
                       {payment.purchaseOrderId ? payment.purchaseOrderId.slice(0, 8) : "General"}
                     </TD>
                     <TD className="text-[12px] capitalize text-ink-soft">{payment.method}</TD>
-                    <TD className="text-[11px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
+                    <TD className="text-[12px] text-muted">{dateTime(payment.paidAtUtc)}</TD>
                     <TD align="right" className="num text-[12.5px] font-medium">
                       {currency(payment.amount)}
                     </TD>
@@ -715,7 +756,7 @@ export default function PurchasingPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={detail.data.status} />
               <Badge tone="zinc">{detail.data.currencyCode}</Badge>
-              <span className="text-[11px] text-muted">
+              <span className="text-[12px] text-muted">
                 Ordered {date(detail.data.orderDateUtc)} · Expected {detail.data.expectedDateUtc ? date(detail.data.expectedDateUtc) : "not set"}
               </span>
             </div>
@@ -735,7 +776,7 @@ export default function PurchasingPage() {
                   <TR key={item.id}>
                     <TD>
                       <p className="text-[12px] font-medium">{item.productName}</p>
-                      <p className="font-mono text-[10px] text-muted">{item.sku}</p>
+                      <p className="font-mono text-[11px] text-muted">{item.sku}</p>
                     </TD>
                     <TD align="right" className="num text-[12px]">
                       {item.quantityOrdered}
@@ -757,22 +798,22 @@ export default function PurchasingPage() {
             </Table>
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div className="rounded-lg border border-line bg-[#faf9f5] p-3">
+              <div className="rounded-lg border border-line bg-surface-hover p-3">
                 <InfoRow label="Subtotal" value={currency(detail.data.subtotal, detail.data.currencyCode)} />
                 <InfoRow label="Tax" value={currency(detail.data.taxTotal, detail.data.currencyCode)} />
                 <InfoRow label="Total" value={currency(detail.data.total, detail.data.currencyCode)} />
                 <InfoRow label="Paid" value={currency(detail.data.amountPaid, detail.data.currencyCode)} />
               </div>
-              <div className="rounded-lg border border-line bg-[#faf9f5] p-3">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Receipts</p>
+              <div className="rounded-lg border border-line bg-surface-hover p-3">
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Receipts</p>
                 {detail.data.receipts.length === 0 ? (
-                  <p className="mt-2 text-[11.5px] text-muted">Nothing received yet.</p>
+                  <p className="mt-2 text-[12px] text-muted">Nothing received yet.</p>
                 ) : (
                   <ul className="mt-2 space-y-1.5">
                     {detail.data.receipts.map((receipt) => (
-                      <li key={receipt.id} className="flex items-center justify-between gap-2 text-[11.5px]">
+                      <li key={receipt.id} className="flex items-center justify-between gap-2 text-[12px]">
                         <span className="text-ink-soft">{dateTime(receipt.receivedAtUtc)}</span>
-                        <span className="truncate text-[10.5px] text-muted">{receipt.notes ?? "Goods receipt"}</span>
+                        <span className="truncate text-[12px] text-muted">{receipt.notes ?? "Goods receipt"}</span>
                       </li>
                     ))}
                   </ul>
@@ -781,7 +822,7 @@ export default function PurchasingPage() {
             </div>
 
             {detail.data.notes && (
-              <p className="rounded-lg border border-dashed border-line-strong px-3 py-2 text-[11.5px] leading-relaxed text-muted">
+              <p className="rounded-lg border border-dashed border-line-strong px-3 py-2 text-[12px] leading-relaxed text-muted">
                 {detail.data.notes}
               </p>
             )}
@@ -858,7 +899,7 @@ export default function PurchasingPage() {
             </div>
             <div className="space-y-2">
               {lines.map((line, index) => (
-                <div key={index} className="grid gap-2 rounded-lg border border-line bg-[#faf9f5] p-2.5 sm:grid-cols-[1fr_90px_110px_36px]">
+                <div key={index} className="grid gap-2 rounded-lg border border-line bg-surface-hover p-2.5 sm:grid-cols-[1fr_90px_110px_36px]">
                   <Select
                     value={line.variantId}
                     onChange={(event) => {
@@ -915,7 +956,7 @@ export default function PurchasingPage() {
                     aria-label="Remove line"
                     disabled={lines.length === 1}
                     onClick={() => setLines(lines.filter((_, currentIndex) => currentIndex !== index))}
-                    className="flex h-10 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                    className="flex h-10 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
                   >
                     <Icon name="trash" size={14} />
                   </button>
@@ -966,10 +1007,10 @@ export default function PurchasingPage() {
             {(detail.data?.items ?? []).map((item) => {
               const remaining = item.quantityOrdered - item.quantityReceived;
               return (
-                <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-[#faf9f5] px-3 py-2">
+                <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border border-line bg-surface-hover px-3 py-2">
                   <div className="min-w-0">
                     <p className="truncate text-[12px] font-medium">{item.productName}</p>
-                    <p className="text-[10.5px] text-muted">
+                    <p className="text-[12px] text-muted">
                       {item.sku} · {remaining} remaining
                     </p>
                   </div>
@@ -1209,19 +1250,19 @@ export default function PurchasingPage() {
         {supplierView && (
           <div className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="rounded-lg border border-line bg-[#faf9f5] p-3">
+              <div className="rounded-lg border border-line bg-surface-hover p-3">
                 <InfoRow label="Email" value={supplierView.email ?? "—"} />
                 <InfoRow label="Phone" value={supplierView.phone ?? "—"} />
                 <InfoRow label="Address" value={supplierView.address ?? "—"} />
               </div>
-              <div className="rounded-lg border border-line bg-[#faf9f5] p-3">
+              <div className="rounded-lg border border-line bg-surface-hover p-3">
                 <InfoRow label="Open POs" value={number(supplierView.openPurchaseOrders)} />
                 <InfoRow label="Total purchased" value={currency(supplierView.totalPurchased)} />
                 <InfoRow label="Status" value={supplierView.isActive ? "Active" : "Inactive"} />
               </div>
             </div>
             {supplierView.notes && (
-              <p className="rounded-lg border border-line bg-[#faf9f5] p-3 text-xs text-muted">
+              <p className="rounded-lg border border-line bg-surface-hover p-3 text-xs text-muted">
                 {supplierView.notes}
               </p>
             )}
@@ -1239,7 +1280,54 @@ export default function PurchasingPage() {
         loading={deleteBusy}
       />
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <Modal
+        open={reorderOpen}
+        onClose={() => setReorderOpen(false)}
+        title="Build reorder draft"
+        description="Every active variant at or below its reorder point becomes a draft purchase order line."
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setReorderOpen(false)} disabled={reorderBusy}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" icon="refresh" loading={reorderBusy} onClick={() => void createReorderDraft()}>
+              Build draft
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Supplier" required hint="The draft is assigned to this supplier.">
+              <Select value={reorderSupplier} onChange={(event) => setReorderSupplier(event.target.value)}>
+                <option value="">Choose a supplier</option>
+                {supplierList.map((supplier) => (
+                  <option key={supplier.id} value={supplier.id}>
+                    {supplier.name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Warehouse" hint="Leave on all warehouses to include every location.">
+              <Select value={reorderWarehouse} onChange={(event) => setReorderWarehouse(event.target.value)}>
+                <option value="">All warehouses</option>
+                {(warehouses.data ?? []).map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name} ({warehouse.code})
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </div>
+          <div className="rounded-lg border border-dashed border-line-strong bg-surface-hover px-3 py-2.5 text-[12px] leading-relaxed text-muted">
+            Quantity per line is the greater of the reorder quantity and the shortfall below the reorder point. If a
+            draft reorder already exists, cancel it before building another.
+          </div>
+        </div>
+      </Modal>
+
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Receiving goods writes immutable stock movements and is restricted to managers.
       </div>

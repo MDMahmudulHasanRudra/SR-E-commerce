@@ -2,10 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { query, type Paged } from "@/lib/api";
+import { api, download, query, type Paged } from "@/lib/api";
 import { useApi, useDebounced } from "@/lib/hooks";
-import { downloadCsvRows } from "@/lib/csv";
-import type { OrderListItem } from "@/lib/types";
+import type { BulkResult, OrderListItem } from "@/lib/types";
 import { currency, dateTime, number } from "@/lib/format";
 import { NewOrderModal } from "@/components/NewOrderModal";
 import { Icon } from "@/components/icons";
@@ -14,6 +13,8 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
+  ConfirmModal,
   EmptyState,
   ErrorState,
   Input,
@@ -29,10 +30,12 @@ import {
   Table,
   TableSkeleton,
   cn,
+  useToast,
 } from "@/components/ui";
 
 export default function OrdersPage() {
   const router = useRouter();
+  const { push } = useToast();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
@@ -41,6 +44,9 @@ export default function OrdersPage() {
   const [to, setTo] = useState("");
   const [page, setPage] = useState(1);
   const [newOpen, setNewOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkConfirm, setBulkConfirm] = useState<null | "cancel">(null);
   const debouncedSearch = useDebounced(search);
 
   useEffect(() => {
@@ -54,6 +60,10 @@ export default function OrdersPage() {
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, status, paymentStatus, customerId, from, to]);
+
+  useEffect(() => {
+    setSelected([]);
+  }, [debouncedSearch, status, paymentStatus, customerId, from, to, page]);
 
   const orders = useApi<Paged<OrderListItem>>(
     `/api/v1/orders${query({
@@ -73,41 +83,73 @@ export default function OrdersPage() {
 
   const stats = [
     { label: "All orders", value: orders.data?.totalCount ?? 0, accent: "text-ink", hint: "In this workspace" },
-    { label: "Pending", value: pending.data?.totalCount ?? 0, accent: "text-amber-600", hint: "Awaiting confirmation" },
-    { label: "Unpaid", value: unpaid.data?.totalCount ?? 0, accent: "text-rose-600", hint: "Outstanding balance" },
+    { label: "Pending", value: pending.data?.totalCount ?? 0, accent: "text-amber-700", hint: "Awaiting confirmation" },
+    { label: "Unpaid", value: unpaid.data?.totalCount ?? 0, accent: "text-rose-700", hint: "Outstanding balance" },
     { label: "Paid", value: paid.data?.totalCount ?? 0, accent: "text-emerald-700", hint: "Settled in full" },
   ];
+
+  const allSelected = Boolean(
+    orders.data && orders.data.items.length > 0 && orders.data.items.every((order) => selected.includes(order.id)),
+  );
+
+  function toggleAll(checked: boolean) {
+    if (!orders.data) return;
+    setSelected(checked ? orders.data.items.map((order) => order.id) : []);
+  }
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelected((current) => (checked ? [...new Set([...current, id])] : current.filter((value) => value !== id)));
+  }
+
+  async function runBulk(action: "confirm" | "cancel") {
+    if (selected.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const result = await api<BulkResult>("/api/v1/orders/bulk", {
+        method: "POST",
+        body: { ids: selected, action },
+      });
+      await orders.reload();
+      push({
+        tone: result.errors.length > 0 ? "info" : "success",
+        title: action === "confirm" ? `${result.affected} order(s) confirmed` : `${result.affected} order(s) cancelled`,
+        description: result.errors.length > 0 ? result.errors.slice(0, 2).join(" ") : undefined,
+      });
+      setSelected([]);
+      setBulkConfirm(null);
+    } catch (cause) {
+      push({
+        tone: "error",
+        title: "Bulk action failed",
+        description: cause instanceof Error ? cause.message : "Try again.",
+      });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
 
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sales"
         title="Orders"
         description="Track the full order lifecycle from pending to delivered, with payments and returns attached."
       >
         <Button
           variant="secondary"
           icon="download"
-          disabled={!orders.data || orders.data.items.length === 0}
-          onClick={() => {
-            if (!orders.data) return;
-            downloadCsvRows(
+          onClick={() =>
+            download(
+              `/api/v1/orders/export${query({
+                search: debouncedSearch,
+                status,
+                paymentStatus,
+                customerId,
+                from,
+                to,
+              })}`,
               "orders.csv",
-              ["OrderNumber", "Customer", "Email", "Status", "PaymentStatus", "Fulfillment", "Items", "Total", "Currency", "PlacedAtUtc"],
-              orders.data.items.map((o) => [
-                o.orderNumber,
-                o.customerName,
-                o.customerEmail ?? "",
-                o.status,
-                o.paymentStatus,
-                o.fulfillmentStatus,
-                o.itemCount,
-                o.grandTotal.toFixed(2),
-                o.currencyCode,
-                o.placedAtUtc,
-              ]),
-            );
-          }}
+            ).catch((cause) => push({ tone: "error", title: "Export failed", description: cause.message }))
+          }
         >
           Export CSV
         </Button>
@@ -119,9 +161,9 @@ export default function OrdersPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label} className="px-4 py-3.5">
-            <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
             <p className={cn("num mt-1 text-xl font-semibold leading-none", stat.accent)}>{number(stat.value)}</p>
-            <p className="mt-1 text-[10px] text-muted">{stat.hint}</p>
+            <p className="mt-1 text-[12px] text-muted">{stat.hint}</p>
           </Card>
         ))}
       </div>
@@ -175,7 +217,7 @@ export default function OrdersPage() {
             )}
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-[#faf9f5] px-3.5 py-2.5 text-[11px] text-muted">
+        <div className="flex flex-wrap items-center gap-2 border-b border-line bg-surface-hover px-3.5 py-2.5 text-[12px] text-muted">
           <span>Date range:</span>
           <Input
             type="date"
@@ -193,6 +235,21 @@ export default function OrdersPage() {
             aria-label="To date"
           />
         </div>
+
+        {selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-3.5 py-2.5">
+            <span className="mr-1 text-[12px] font-medium text-brand">{selected.length} selected</span>
+            <Button variant="secondary" size="sm" icon="check" loading={bulkBusy} onClick={() => void runBulk("confirm")}>
+              Confirm
+            </Button>
+            <Button variant="danger" size="sm" icon="close" onClick={() => setBulkConfirm("cancel")}>
+              Cancel orders
+            </Button>
+            <Button variant="ghost" size="sm" icon="close" onClick={() => setSelected([])}>
+              Clear
+            </Button>
+          </div>
+        )}
 
         {orders.loading ? (
           <TableSkeleton rows={8} columns={7} />
@@ -213,6 +270,9 @@ export default function OrdersPage() {
           <Table className="min-w-[860px]">
             <THead>
               <tr>
+                <TH className="w-10">
+                  <Checkbox checked={allSelected} onChange={toggleAll} ariaLabel="Select all orders" />
+                </TH>
                 <TH>Order</TH>
                 <TH>Customer</TH>
                 <TH>Placed</TH>
@@ -227,19 +287,28 @@ export default function OrdersPage() {
               {orders.data.items.map((order) => (
                 <TR key={order.id} onClick={() => router.push(`/orders/${order.id}`)}>
                   <TD>
-                    <p className="font-mono text-[11.5px] font-medium text-ink">{order.orderNumber}</p>
-                    <p className="mt-0.5 text-[10px] text-muted">{order.fulfillmentStatus}</p>
+                    <div onClick={(event) => event.stopPropagation()}>
+                      <Checkbox
+                        checked={selected.includes(order.id)}
+                        onChange={(value) => toggleOne(order.id, value)}
+                        ariaLabel={`Select order ${order.orderNumber}`}
+                      />
+                    </div>
+                  </TD>
+                  <TD>
+                    <p className="font-mono text-[12px] font-medium text-ink">{order.orderNumber}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">{order.fulfillmentStatus}</p>
                   </TD>
                   <TD>
                     <div className="flex items-center gap-2">
                       <Avatar name={order.customerName} size={26} />
                       <div className="min-w-0">
                         <p className="max-w-[180px] truncate text-[12px] font-medium text-ink">{order.customerName}</p>
-                        <p className="max-w-[180px] truncate text-[10px] text-muted">{order.customerEmail ?? "—"}</p>
+                        <p className="max-w-[180px] truncate text-[12px] text-muted">{order.customerEmail ?? "—"}</p>
                       </div>
                     </div>
                   </TD>
-                  <TD className="whitespace-nowrap text-[11px] text-muted">{dateTime(order.placedAtUtc)}</TD>
+                  <TD className="whitespace-nowrap text-[12px] text-muted">{dateTime(order.placedAtUtc)}</TD>
                   <TD align="right" className="num text-[12px] text-ink-soft">
                     {order.itemCount}
                   </TD>
@@ -253,7 +322,7 @@ export default function OrdersPage() {
                     <StatusBadge status={order.status} />
                   </TD>
                   <TD align="right">
-                    <Icon name="chevronRight" size={15} className="ml-auto text-[#b6b9ae]" />
+                    <Icon name="chevronRight" size={15} className="ml-auto text-muted" />
                   </TD>
                 </TR>
               ))}
@@ -273,12 +342,22 @@ export default function OrdersPage() {
         )}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-4 text-[10.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-4 text-[12px] text-muted">
         <Badge tone="zinc">Payment status is derived from recorded payments</Badge>
         <span className="flex items-center gap-1.5">
           <Icon name="shield" size={11} /> Confirming an order reserves stock and issues an invoice
         </span>
       </div>
+
+      <ConfirmModal
+        open={bulkConfirm === "cancel"}
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={() => void runBulk("cancel")}
+        title={`Cancel ${selected.length} order(s)?`}
+        description="Cancelling releases reserved stock. Orders already shipped or delivered may be rejected by the server."
+        confirmLabel="Cancel orders"
+        loading={bulkBusy}
+      />
 
       <NewOrderModal
         open={newOpen}

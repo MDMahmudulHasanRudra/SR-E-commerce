@@ -147,7 +147,6 @@ export default function CategoriesPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Catalog"
         title="Categories"
         description="Organize your catalog into nested categories with sort order and visibility controls."
       >
@@ -169,9 +168,9 @@ export default function CategoriesPage() {
           { label: "Assigned products", value: number(totalProducts), hint: "Across all categories" },
         ].map((stat) => (
           <Card key={stat.label} className="px-4 py-3.5">
-            <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
             <p className="num mt-1 text-xl font-semibold leading-none">{stat.value}</p>
-            <p className="mt-1 text-[10px] text-muted">{stat.hint}</p>
+            <p className="mt-1 text-[12px] text-muted">{stat.hint}</p>
           </Card>
         ))}
       </div>
@@ -184,7 +183,7 @@ export default function CategoriesPage() {
             placeholder="Search categories by name or slug…"
             className="w-full sm:max-w-[320px]"
           />
-          <span className="text-[11px] text-muted">{filtered.length} category(s)</span>
+          <span className="text-[12px] text-muted">{filtered.length} category(s)</span>
         </div>
 
         {loading ? (
@@ -223,7 +222,7 @@ export default function CategoriesPage() {
                   <TR key={category.id}>
                     <TD>
                       <p className="text-[12.5px] font-medium text-ink">{category.name}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-muted">
+                      <p className="mt-0.5 font-mono text-[11px] text-muted">
                         /{category.slug}
                         {category.description ? ` · ${category.description}` : ""}
                       </p>
@@ -249,7 +248,7 @@ export default function CategoriesPage() {
                           type="button"
                           aria-label={`Delete ${category.name}`}
                           onClick={() => setDeleting(category)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Icon name="trash" size={14} />
                         </button>

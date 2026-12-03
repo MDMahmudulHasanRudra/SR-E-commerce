@@ -6,14 +6,17 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { Icon } from "@/components/icons";
 import { Button, cn } from "@/components/ui";
-import { Sparkline } from "@/components/charts";
 import { parseHostSignIn, readHostSignInRaw } from "@/lib/hostSignIn";
 
 const noSubscribe = () => () => {};
 
 const demoUsername = "admin";
 const demoPassword = "admin@123#";
-const spark = [0, 0, 13.5, 0, 0, 17.9, 0, 7.4, 0, 0, 5.7, 0, 10.9, 9.3];
+const capabilities = [
+  ["layers", "Ordered, shipped, in transit and received stay distinct"],
+  ["tag", "Every lot keeps its own landed cost until it sells"],
+  ["wallet", "Cash, bank, dues, salary and capital read as one ledger"],
+] as const;
 
 export default function LoginPage() {
   const router = useRouter();
@@ -45,37 +48,24 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.06fr_1fr]">
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-sidebar px-10 py-9 text-[#e9ebe2] lg:flex xl:px-14">
-        <div className="grid-paper pointer-events-none absolute inset-0 opacity-70" />
-        <div
-          className="pointer-events-none absolute -right-32 -top-32 h-[420px] w-[420px] rounded-full opacity-[0.16] blur-3xl"
-          style={{ background: "radial-gradient(circle, #d8f36b 0%, transparent 70%)" }}
-        />
-        <div className="pointer-events-none absolute -bottom-40 -left-24 h-[380px] w-[380px] rounded-full opacity-[0.10] blur-3xl"
-          style={{ background: "radial-gradient(circle, #7fb494 0%, transparent 70%)" }}
-        />
-
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-sidebar px-10 py-9 text-sidebar-fg lg:flex xl:px-14">
         <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-lime text-[#171914]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-lime text-lime-ink">
             <Icon name="logo" size={21} />
           </span>
           <div>
             <p className="text-[14px] font-semibold leading-tight text-white">Northwind Commerce</p>
-            <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.16em] text-[#8d9284]">Operations workspace</p>
+            <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-sidebar-muted">Operations workspace</p>
           </div>
         </div>
 
         <div className="relative max-w-[520px]">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#c3c7b8]">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime" />
-            Multi-tenant commerce OS
-          </span>
-          <h1 className="mt-5 text-[42px] font-semibold leading-[1.06] tracking-[-0.035em] text-white xl:text-[48px]">
+          <h1 className="text-[42px] font-semibold leading-[1.06] tracking-[-0.035em] text-white xl:text-[48px]">
             Every order, every shelf,
             <br />
-            <span className="text-[#b9c7a8]">one calm workspace.</span>
+            <span className="text-sidebar-fg/75">one calm workspace.</span>
           </h1>
-          <p className="mt-4 max-w-[440px] text-[13.5px] leading-relaxed text-[#a6ab9d]">
+          <p className="mt-4 max-w-[440px] text-[13.5px] leading-relaxed text-sidebar-muted">
             Run catalog, inventory, fulfilment, purchasing and finance from a single tenant-scoped
             system — with an explicit, versioned boundary for host-platform integrations.
           </p>
@@ -86,8 +76,8 @@ export default function LoginPage() {
               ["layers", "Catalog, orders, stock and money in one model"],
               ["plug", "HMAC provisioning boundary for Get Assist"],
             ].map(([icon, label]) => (
-              <li key={label} className="flex items-center gap-2.5 text-[12.5px] text-[#c8ccbe]">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-lime">
+              <li key={label} className="flex items-center gap-2.5 text-[12.5px] text-sidebar-fg/80">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-sidebar-line bg-sidebar-hover text-lime">
                   <Icon name={icon as "shield" | "layers" | "plug"} size={13} />
                 </span>
                 {label}
@@ -97,35 +87,18 @@ export default function LoginPage() {
         </div>
 
         <div className="relative">
-          <div className="max-w-[440px] rounded-2xl border border-white/[0.08] bg-white/[0.045] p-4 backdrop-blur-sm">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <p className="text-[10.5px] uppercase tracking-[0.12em] text-[#8d9284]">Revenue · last 30 days</p>
-                <p className="num mt-1.5 text-[26px] font-semibold leading-none tracking-[-0.02em] text-white">
-                  $4,479.90
-                </p>
-                <p className="mt-2 inline-flex items-center gap-1 rounded-md bg-[#2a3423] px-1.5 py-0.5 text-[10.5px] font-medium text-[#c5e08e]">
-                  <Icon name="arrowUp" size={11} /> 11.4% vs previous 30
-                </p>
-              </div>
-              <Sparkline data={spark} color="#d8f36b" width={140} height={52} fill />
-            </div>
-            <div className="mt-4 grid grid-cols-3 gap-2 border-t border-white/[0.07] pt-3 text-[10.5px] text-[#9ea395]">
-              <div>
-                <p className="num text-[14px] font-medium text-white">10</p>
-                <p>Orders</p>
-              </div>
-              <div>
-                <p className="num text-[14px] font-medium text-white">393</p>
-                <p>Units on hand</p>
-              </div>
-              <div>
-                <p className="num text-[14px] font-medium text-[#e8c98a]">2</p>
-                <p>Low stock</p>
-              </div>
-            </div>
+          <div className="max-w-[440px] rounded-2xl border border-sidebar-line bg-sidebar-hover p-4">
+            <p className="text-[11px] uppercase tracking-[0.12em] text-sidebar-muted">Built into the books</p>
+            <ul className="mt-3 space-y-2.5">
+              {capabilities.map(([icon, label]) => (
+                <li key={label} className="flex items-start gap-2.5 text-[12px] leading-relaxed text-sidebar-fg/85">
+                  <Icon name={icon} size={14} className="mt-0.5 shrink-0 text-lime" />
+                  <span>{label}</span>
+                </li>
+              ))}
+            </ul>
           </div>
-          <p className="mt-5 text-[10px] uppercase tracking-[0.14em] text-[#646a5c]">
+          <p className="mt-5 text-[11px] uppercase tracking-[0.14em] text-sidebar-group">
             Commerce v1 · ASP.NET Core 10 · Next.js 16
           </p>
         </div>
@@ -139,22 +112,21 @@ export default function LoginPage() {
             </span>
             <div>
               <p className="text-[13px] font-semibold leading-tight">Northwind Commerce</p>
-              <p className="text-[10px] text-muted">Operations workspace</p>
+              <p className="text-[12px] text-muted">Operations workspace</p>
             </div>
           </div>
         </div>
 
         <div className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10">
           <div className="w-full max-w-[360px]">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Welcome back</p>
-            <h2 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">Sign in to your workspace</h2>
+            <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.025em]">Sign in to your workspace</h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
               Use your workspace account. Access is checked against tenant membership on every request.
             </p>
 
             <form onSubmit={onSubmit} className="mt-7 space-y-4">
               {error && (
-                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-rose-700">
+                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] leading-relaxed text-rose-700">
                   <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -173,7 +145,7 @@ export default function LoginPage() {
                   value={identifier}
                   onChange={(event) => setIdentifier(event.target.value)}
                   placeholder="you@company.com or admin"
-                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-[#a6a99e] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10"
+                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted transition-[border-color,box-shadow] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
               </div>
 
@@ -182,7 +154,7 @@ export default function LoginPage() {
                   <label htmlFor="password" className="block text-xs font-medium text-ink-soft">
                     Password
                   </label>
-                  <span className="text-[10.5px] text-muted">Contact your admin to reset</span>
+                  <span className="text-[12px] text-muted">Contact your admin to reset</span>
                 </div>
                 <div className="relative">
                   <input
@@ -193,12 +165,12 @@ export default function LoginPage() {
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="••••••••"
-                    className="h-11 w-full rounded-lg border border-line bg-surface px-3 pr-14 text-sm text-ink placeholder:text-[#a6a99e] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10"
+                    className="h-11 w-full rounded-lg border border-line bg-surface px-3 pr-14 text-sm text-ink placeholder:text-muted transition-[border-color,box-shadow] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[10.5px] font-medium text-muted transition-colors hover:text-ink"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
@@ -219,24 +191,24 @@ export default function LoginPage() {
 
             {host ? (
               <div className="mt-4">
-                <div className="mb-4 flex items-center gap-3 text-[10.5px] uppercase tracking-[0.14em] text-muted">
+                <div className="mb-4 flex items-center gap-3 text-[11px] uppercase tracking-[0.14em] text-muted">
                   <span className="h-px flex-1 bg-line" /> or <span className="h-px flex-1 bg-line" />
                 </div>
                 <a
                   href={host.url}
-                  className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface text-sm font-medium text-ink transition-colors hover:bg-[#f4f3ee]"
+                  className="flex h-11 w-full items-center justify-center gap-2 rounded-lg border border-line-strong bg-surface text-sm font-medium text-ink transition-colors hover:bg-surface-sunken"
                 >
                   Continue with {host.name}
                 </a>
-                <p className="mt-1.5 text-center text-[10.5px] text-muted">Uses your {host.name} login. No Commerce password needed.</p>
+                <p className="mt-1.5 text-center text-[12px] text-muted">Uses your {host.name} login. No Commerce password needed.</p>
               </div>
             ) : null}
 
-            <div className="mt-5 rounded-xl border border-dashed border-line-strong bg-[#faf9f5] p-3.5">
+            <div className="mt-5 rounded-xl border border-dashed border-line-strong bg-surface-hover p-3.5">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="text-[11px] font-medium text-ink-soft">Demo workspace</p>
-                  <p className="mt-0.5 font-mono text-[10.5px] text-muted">
+                  <p className="text-[12px] font-medium text-ink-soft">Demo workspace</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted">
                     {demoUsername} · {demoPassword}
                   </p>
                 </div>
@@ -253,20 +225,20 @@ export default function LoginPage() {
                   Fill
                 </Button>
               </div>
-              <p className="mt-2 text-[10px] leading-relaxed text-[#989c90]">
+              <p className="mt-2 text-[12px] leading-relaxed text-muted">
                 Seeded in Development only. Create your own tenant through the registration endpoint for
                 production use.
               </p>
             </div>
 
-            <div className="mt-8 flex items-center gap-2 text-[10.5px] text-[#9a9e92]">
+            <div className="mt-8 flex items-center gap-2 text-[12px] text-muted">
               <Icon name="shield" size={12} />
               <span>Passwords hashed with PBKDF2 · rotating refresh tokens</span>
             </div>
           </div>
         </div>
 
-        <div className={cn("border-t border-line px-5 py-4 text-center text-[10px] text-[#9a9e92] sm:px-10")}>
+        <div className={cn("border-t border-line px-5 py-4 text-center text-[12px] text-muted sm:px-10")}>
           Commerce ERP · API contract v1 · Tenant and workspace scoped
         </div>
       </section>

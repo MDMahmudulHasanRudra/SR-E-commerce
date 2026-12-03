@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, query, type Paged } from "@/lib/api";
+import { api, download, query, type Paged } from "@/lib/api";
 import { errorMessage, useApi, useDebounced } from "@/lib/hooks";
-import type { CustomerDetail, CustomerListItem, CustomerReport } from "@/lib/types";
+import type { BulkResult, CustomerDetail, CustomerListItem, CustomerReport } from "@/lib/types";
 import { currency, number, relative } from "@/lib/format";
 import { CustomerForm, customerPayload, emptyCustomerForm, type CustomerFormValue } from "@/components/CustomerForm";
 import { Icon } from "@/components/icons";
@@ -13,6 +13,8 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
+  ConfirmModal,
   EmptyState,
   ErrorState,
   Field,
@@ -46,6 +48,9 @@ export default function CustomersPage() {
   const [dupPhone, setDupPhone] = useState("");
   const [dupBusy, setDupBusy] = useState(false);
   const [dupResults, setDupResults] = useState<CustomerListItem[] | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const debouncedSearch = useDebounced(search);
   const debouncedTag = useDebounced(tagFilter);
 
@@ -57,6 +62,10 @@ export default function CustomersPage() {
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, debouncedTag, type]);
+
+  useEffect(() => {
+    setSelected([]);
+  }, [debouncedSearch, debouncedTag, type, page]);
 
   const customers = useApi<Paged<CustomerListItem>>(
     `/api/v1/customers${query({
@@ -112,6 +121,44 @@ export default function CustomersPage() {
     }
   }
 
+  const allSelected = Boolean(
+    customers.data &&
+      customers.data.items.length > 0 &&
+      customers.data.items.every((customer) => selected.includes(customer.id)),
+  );
+
+  function toggleAll(checked: boolean) {
+    if (!customers.data) return;
+    setSelected(checked ? customers.data.items.map((customer) => customer.id) : []);
+  }
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelected((current) => (checked ? [...new Set([...current, id])] : current.filter((value) => value !== id)));
+  }
+
+  async function runBulkDelete() {
+    if (selected.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const result = await api<BulkResult>("/api/v1/customers/bulk", {
+        method: "POST",
+        body: { ids: selected, action: "delete" },
+      });
+      await customers.reload();
+      push({
+        tone: result.errors.length > 0 ? "info" : "success",
+        title: `${result.affected} customer(s) removed`,
+        description: result.errors.length > 0 ? result.errors.slice(0, 2).join(" ") : undefined,
+      });
+      setSelected([]);
+      setBulkDeleteOpen(false);
+    } catch (cause) {
+      push({ tone: "error", title: "Bulk delete failed", description: errorMessage(cause) });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   const stats = [
     { label: "Customers", value: report.data?.totalCustomers ?? 0, hint: "In this workspace", accent: "text-ink" },
     { label: "New", value: report.data?.newCustomers ?? 0, hint: "In the selected period", accent: "text-sky-700" },
@@ -127,10 +174,25 @@ export default function CustomersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sales"
         title="Customers"
         description="A single record per customer, with addresses, tags, order history and optional host-platform links."
       >
+        <Button
+          variant="secondary"
+          icon="download"
+          onClick={() =>
+            download(
+              `/api/v1/customers/export${query({
+                search: debouncedSearch,
+                tag: debouncedTag,
+                isBusiness: type === "business" ? true : type === "individual" ? false : undefined,
+              })}`,
+              "customers.csv",
+            ).catch((cause) => push({ tone: "error", title: "Export failed", description: cause.message }))
+          }
+        >
+          Export CSV
+        </Button>
         <Button
           variant="secondary"
           icon="search"
@@ -149,9 +211,9 @@ export default function CustomersPage() {
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stats.map((stat) => (
           <Card key={stat.label} className="px-4 py-3.5">
-            <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+            <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
             <p className={`num mt-1 text-xl font-semibold leading-none ${stat.accent}`}>{stat.value}</p>
-            <p className="mt-1 text-[10px] text-muted">{stat.hint}</p>
+            <p className="mt-1 text-[12px] text-muted">{stat.hint}</p>
           </Card>
         ))}
       </div>
@@ -192,6 +254,18 @@ export default function CustomersPage() {
           </div>
         </div>
 
+        {selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-3.5 py-2.5">
+            <span className="mr-1 text-[12px] font-medium text-brand">{selected.length} selected</span>
+            <Button variant="danger" size="sm" icon="trash" onClick={() => setBulkDeleteOpen(true)}>
+              Delete
+            </Button>
+            <Button variant="ghost" size="sm" icon="close" onClick={() => setSelected([])}>
+              Clear
+            </Button>
+          </div>
+        )}
+
         {customers.loading ? (
           <TableSkeleton rows={8} columns={6} />
         ) : customers.error ? (
@@ -211,6 +285,9 @@ export default function CustomersPage() {
           <Table className="min-w-[840px]">
             <THead>
               <tr>
+                <TH className="w-10">
+                  <Checkbox checked={allSelected} onChange={toggleAll} ariaLabel="Select all customers" />
+                </TH>
                 <TH>Customer</TH>
                 <TH>Contact</TH>
                 <TH>Tags</TH>
@@ -225,6 +302,15 @@ export default function CustomersPage() {
               {customers.data.items.map((customer) => (
                 <TR key={customer.id} onClick={() => router.push(`/customers/${customer.id}`)}>
                   <TD>
+                    <div onClick={(event) => event.stopPropagation()}>
+                      <Checkbox
+                        checked={selected.includes(customer.id)}
+                        onChange={(value) => toggleOne(customer.id, value)}
+                        ariaLabel={`Select ${customer.displayName}`}
+                      />
+                    </div>
+                  </TD>
+                  <TD>
                     <div className="flex items-center gap-2.5">
                       <Avatar name={customer.displayName} size={30} />
                       <div className="min-w-0">
@@ -232,15 +318,15 @@ export default function CustomersPage() {
                           <span className="max-w-[180px] truncate">{customer.displayName}</span>
                           {customer.isBusiness && <Badge tone="blue">Business</Badge>}
                         </p>
-                        <p className="max-w-[200px] truncate text-[10.5px] text-muted">
+                        <p className="max-w-[200px] truncate text-[12px] text-muted">
                           {customer.companyName ?? "Individual account"}
                         </p>
                       </div>
                     </div>
                   </TD>
                   <TD>
-                    <p className="max-w-[200px] truncate text-[11.5px] text-ink-soft">{customer.email ?? "—"}</p>
-                    <p className="text-[10.5px] text-muted">{customer.phone ?? "No phone"}</p>
+                    <p className="max-w-[200px] truncate text-[12px] text-ink-soft">{customer.email ?? "—"}</p>
+                    <p className="text-[12px] text-muted">{customer.phone ?? "No phone"}</p>
                   </TD>
                   <TD>
                     <div className="flex max-w-[180px] flex-wrap gap-1">
@@ -254,7 +340,7 @@ export default function CustomersPage() {
                             {tag}
                           </Badge>
                         ))}
-                      {!customer.tags && <span className="text-[11px] text-muted">—</span>}
+                      {!customer.tags && <span className="text-[12px] text-muted">—</span>}
                     </div>
                   </TD>
                   <TD align="right" className="num text-[12px]">
@@ -263,18 +349,18 @@ export default function CustomersPage() {
                   <TD align="right" className="num text-[12.5px] font-medium">
                     {currency(customer.totalSpent)}
                   </TD>
-                  <TD className="whitespace-nowrap text-[11px] text-muted">
+                  <TD className="whitespace-nowrap text-[12px] text-muted">
                     {customer.lastOrderAtUtc ? relative(customer.lastOrderAtUtc) : "Never"}
                   </TD>
                   <TD>
                     {customer.externalSource ? (
                       <Badge tone="brand">{customer.externalSource}</Badge>
                     ) : (
-                      <span className="text-[11px] text-muted">Standalone</span>
+                      <span className="text-[12px] text-muted">Standalone</span>
                     )}
                   </TD>
                   <TD align="right">
-                    <Icon name="chevronRight" size={15} className="ml-auto text-[#b6b9ae]" />
+                    <Icon name="chevronRight" size={15} className="ml-auto text-muted" />
                   </TD>
                 </TR>
               ))}
@@ -350,7 +436,7 @@ export default function CustomersPage() {
             </Field>
           </div>
           {dupResults && (
-            <div className="rounded-xl border border-line bg-[#faf9f5] p-3">
+            <div className="rounded-xl border border-line bg-surface-hover p-3">
               {dupResults.length === 0 ? (
                 <p className="text-xs text-muted">No matching customers found in this workspace.</p>
               ) : (
@@ -359,7 +445,7 @@ export default function CustomersPage() {
                     <div key={match.id} className="flex items-center justify-between gap-3 py-2 text-xs">
                       <div>
                         <p className="font-medium text-ink">{match.displayName}</p>
-                        <p className="text-[11px] text-muted">
+                        <p className="text-[12px] text-muted">
                           {match.email ?? "No email"} · {match.phone ?? "No phone"}
                         </p>
                       </div>
@@ -382,7 +468,17 @@ export default function CustomersPage() {
         </div>
       </Modal>
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <ConfirmModal
+        open={bulkDeleteOpen}
+        onClose={() => setBulkDeleteOpen(false)}
+        onConfirm={() => void runBulkDelete()}
+        title={`Delete ${selected.length} customer(s)?`}
+        description="Customer records are soft-deleted. Historical orders and ledger entries remain for accounting."
+        confirmLabel="Delete customers"
+        loading={bulkBusy}
+      />
+
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Duplicate emails and phone numbers are detected by the API before a new record is created.
       </div>

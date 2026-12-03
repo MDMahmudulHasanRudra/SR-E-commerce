@@ -109,8 +109,7 @@ export default function HostLaunchPage() {
 
         {state.kind === "link" ? (
           <div>
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">One-time step</p>
-            <h1 className="mt-2 text-[22px] font-semibold leading-tight tracking-[-0.02em]">
+            <h1 className="text-[22px] font-semibold leading-tight tracking-[-0.02em]">
               Link your {hostLabel(state.info.hostName)} account
             </h1>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
@@ -121,7 +120,7 @@ export default function HostLaunchPage() {
 
             <form onSubmit={onLink} className="mt-6 space-y-4">
               {formError ? (
-                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-rose-700">
+                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] leading-relaxed text-rose-700">
                   <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
                   <span>{formError}</span>
                 </div>
@@ -137,7 +136,7 @@ export default function HostLaunchPage() {
                   required
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10"
+                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
               </div>
               <div className="space-y-1.5">
@@ -151,7 +150,7 @@ export default function HostLaunchPage() {
                   required
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/10"
+                  className="h-11 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
                 />
               </div>
               <Button type="submit" variant="primary" size="lg" className="w-full" loading={busy}>

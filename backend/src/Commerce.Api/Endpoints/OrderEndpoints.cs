@@ -1,3 +1,4 @@
+using System.Text;
 using Commerce.Domain;
 using Commerce.Domain.Common;
 using Commerce.Infrastructure.Services;
@@ -21,6 +22,17 @@ public static class OrderEndpoints
 
         orders.MapGet("/{id:guid}", async (Guid id, OrderService service, CancellationToken ct) =>
             Results.Ok(await service.GetAsync(id, ct))).RequireAuthorization("Member");
+
+        orders.MapGet("/export", async (string? search, OrderStatus? status, OrderPaymentStatus? paymentStatus,
+            Guid? customerId, DateTime? from, DateTime? to, OrderService service, CancellationToken ct) =>
+        {
+            var csv = await service.ExportCsvAsync(search, status, paymentStatus, customerId, from, to, ct);
+            return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8",
+                $"orders-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }).RequireAuthorization("Member");
+
+        orders.MapPost("/bulk", async (BulkOrderAction action, OrderService service, CancellationToken ct) =>
+            Results.Ok(await service.BulkAsync(action, ct))).RequireAuthorization("Staff");
 
         orders.MapPost("", async (CreateOrderInput input, OrderService service, CancellationToken ct) =>
         {

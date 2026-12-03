@@ -117,3 +117,58 @@ public enum OutboxStatus
     Failed = 3,
     DeadLettered = 4
 }
+
+public enum AccountHeadType
+{
+    Income = 0,
+    Expense = 1,
+    Cash = 2,
+    Bank = 3,
+    Other = 4
+}
+
+public enum ApprovalStatus
+{
+    Pending = 0,
+    Approved = 1,
+    Rejected = 2
+}
+
+public enum ShipmentMode
+{
+    Sea = 0,
+    Air = 1
+}
+
+public enum ShipmentStatus
+{
+    Planned = 0,
+    InTransit = 1,
+    Arrived = 2,
+    PartiallyReceived = 3,
+    Received = 4,
+    Cancelled = 5
+}
+
+public enum ShipmentCostCategory
+{
+    Freight = 0,
+    Customs = 1,
+    Clearance = 2,
+    Other = 3
+}
+
+public enum CapitalEntryType
+{
+    OpeningCapital = 0,
+    AdditionalCapital = 1,
+    Withdrawal = 2
+}
+
+public enum ReconciliationStatus
+{
+    Draft = 0,
+    Submitted = 1,
+    Approved = 2,
+    Rejected = 3
+}

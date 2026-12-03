@@ -246,20 +246,21 @@ export function NewOrderModal({
     >
       <div className="space-y-5">
         {error && (
-          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] text-rose-700">{error}</p>
+          <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">{error}</p>
         )}
 
         <div>
           <div className="mb-2 flex items-center justify-between">
             <p className="text-xs font-semibold text-ink">Customer</p>
-            <div className="flex rounded-lg border border-line bg-[#f3f1ea] p-0.5">
+            <div className="flex rounded-lg border border-line bg-surface-sunken p-0.5">
               {(["existing", "guest"] as const).map((value) => (
                 <button
                   key={value}
                   type="button"
                   onClick={() => setMode(value)}
+                  aria-pressed={mode === value}
                   className={cn(
-                    "rounded-md px-2.5 py-1 text-[10.5px] font-medium capitalize transition-colors",
+                    "rounded-md px-2.5 py-1 text-[12px] font-medium capitalize transition-colors",
                     mode === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink-soft",
                   )}
                 >
@@ -307,7 +308,7 @@ export function NewOrderModal({
                 setQuoteSummary(null);
                 setLines((current) => [...current, { key: (lineKey += 1), variantId: "", quantity: "1" }]);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-brand hover:underline"
+              className="inline-flex items-center gap-1 text-[12px] font-medium text-brand hover:underline"
             >
               <Icon name="plus" size={12} /> Add line
             </button>
@@ -316,9 +317,9 @@ export function NewOrderModal({
             {lines.map((line, index) => {
               const variant = variants.find((item) => item.variantId === line.variantId);
               return (
-                <div key={line.key} className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-[#faf9f5] p-2.5 sm:flex-nowrap">
+                <div key={line.key} className="flex flex-wrap items-end gap-2 rounded-lg border border-line bg-surface-hover p-2.5 sm:flex-nowrap">
                   <div className="min-w-0 flex-1">
-                    <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted">
+                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
                       Product · variant
                     </label>
                     <Select
@@ -341,7 +342,7 @@ export function NewOrderModal({
                     </Select>
                   </div>
                   <div className="w-[88px]">
-                    <label className="mb-1 block text-[10px] font-medium uppercase tracking-wide text-muted">
+                    <label className="mb-1 block text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
                       Qty
                     </label>
                     <Input
@@ -360,10 +361,10 @@ export function NewOrderModal({
                     />
                   </div>
                   <div className="w-[88px] pb-2.5 text-right">
-                    <p className="num text-[11.5px] font-medium">
+                    <p className="num text-[12px] font-medium">
                       {currency((variant?.price ?? 0) * (Number(line.quantity) || 0), currencyCode)}
                     </p>
-                    <p className="mt-0.5 text-[9.5px] text-muted">{variant ? `${variant.available} available` : "—"}</p>
+                    <p className="mt-0.5 text-[12px] text-muted">{variant ? `${variant.available} available` : "—"}</p>
                   </div>
                   <button
                     type="button"
@@ -373,7 +374,7 @@ export function NewOrderModal({
                       setQuoteSummary(null);
                       setLines((current) => current.filter((item) => item.key !== line.key));
                     }}
-                    className="mb-1 flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                    className="mb-1 flex h-8 w-8 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-30"
                   >
                     <Icon name="trash" size={14} />
                   </button>
@@ -383,17 +384,17 @@ export function NewOrderModal({
             })}
           </div>
           {variants.length === 0 && !stock.loading && (
-            <p className="mt-2 text-[11px] text-muted">
+            <p className="mt-2 text-[12px] text-muted">
               No stock records found. Add a product and opening stock before creating an order.
             </p>
           )}
         </div>
 
-        <div className="rounded-xl border border-line bg-[#faf9f5] p-3.5 space-y-3">
+        <div className="rounded-xl border border-line bg-surface-hover p-3.5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-ink">Shipping address</p>
             {mode === "existing" && (
-              <div className="flex rounded-lg border border-line bg-surface p-0.5">
+              <div className="flex rounded-lg border border-line bg-surface-sunken p-0.5">
                 {(
                   [
                     { id: "default", label: "Customer default" },
@@ -405,9 +406,10 @@ export function NewOrderModal({
                     key={opt.id}
                     type="button"
                     onClick={() => setAddressMode(opt.id as "default" | "saved" | "custom")}
+                    aria-pressed={addressMode === opt.id}
                     className={cn(
-                      "rounded-md px-2 py-1 text-[10.5px] font-medium transition-colors",
-                      addressMode === opt.id ? "bg-[#f0eee6] text-ink" : "text-muted hover:text-ink-soft",
+                      "rounded-md px-2 py-1 text-[12px] font-medium transition-colors",
+                      addressMode === opt.id ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink-soft",
                     )}
                   >
                     {opt.label}
@@ -417,7 +419,7 @@ export function NewOrderModal({
             )}
           </div>
           {mode === "existing" && addressMode === "default" && (
-            <p className="text-[11px] text-muted">
+            <p className="text-[12px] text-muted">
               Uses the customer&apos;s default shipping address on file (if present).
             </p>
           )}
@@ -478,7 +480,7 @@ export function NewOrderModal({
               onChange={(event) => setShipping(event.target.value)}
             />
           </Field>
-          <div className="rounded-lg border border-line bg-[#faf9f5] px-3 py-2 text-[11px]">
+          <div className="rounded-lg border border-line bg-surface-hover px-3 py-2 text-[12px]">
             <div className="flex justify-between text-muted">
               <span>Items</span>
               <span className="num">{currency(quoteSummary?.subtotal ?? subtotal, currencyCode)}</span>
@@ -490,7 +492,7 @@ export function NewOrderModal({
               </div>
             )}
             {quoteSummary && quoteSummary.couponDiscount > 0 && (
-              <div className="mt-1 flex justify-between text-violet-700">
+              <div className="mt-1 flex justify-between text-sky-700">
                 <span>Coupon</span>
                 <span className="num">−{currency(quoteSummary.couponDiscount, currencyCode)}</span>
               </div>
@@ -542,7 +544,7 @@ export function NewOrderModal({
             className="min-h-[68px]"
           />
         </Field>
-        <p className="flex items-center gap-1.5 text-[10.5px] text-muted">
+        <p className="flex items-center gap-1.5 text-[12px] text-muted">
           <Icon name="shield" size={11} /> The server reserves stock immediately and writes an audit event.
         </p>
       </div>

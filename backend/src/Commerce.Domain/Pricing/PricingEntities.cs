@@ -43,3 +43,17 @@ public class PriceChange : WorkspaceEntity
     public string? Reason { get; set; }
     public Guid? ChangedByUserId { get; set; }
 }
+
+/// <summary>
+/// A negotiated price for one variant. Exactly one of <see cref="CustomerId"/> or
+/// <see cref="Tag"/> is set: a customer-specific price wins over a tag price.
+/// </summary>
+public class PriceListEntry : WorkspaceEntity
+{
+    public Guid? CustomerId { get; set; }
+    public string? Tag { get; set; }
+    public Guid VariantId { get; set; }
+    public decimal Price { get; set; }
+    public bool IsActive { get; set; } = true;
+    public string? Note { get; set; }
+}

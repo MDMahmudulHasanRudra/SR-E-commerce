@@ -278,7 +278,6 @@ export default function SettingsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace"
         title="Settings"
         description="Company identity, team access, tax rates and the audit trail for this workspace."
       >
@@ -368,7 +367,7 @@ export default function SettingsPage() {
             <div className="space-y-5">
               <Card>
                 <CardHeader title="Workspace record" action={<Icon name="shield" size={15} className="text-brand" />} />
-                <CardBody className="divide-y divide-[#efede5] py-0">
+                <CardBody className="divide-y divide-line-faint py-0">
                   <InfoRow label="Company" value={company.data.companyName} />
                   <InfoRow label="Workspace" value={company.data.workspaceName} />
                   <InfoRow
@@ -377,7 +376,7 @@ export default function SettingsPage() {
                   />
                   <InfoRow
                     label="Workspace ID"
-                    value={<span className="font-mono text-[10px]">{company.data.workspaceId.slice(0, 8)}…</span>}
+                    value={<span className="font-mono text-[11px]">{company.data.workspaceId.slice(0, 8)}…</span>}
                   />
                   <InfoRow label="Currency" value={company.data.currencyCode} />
                   <InfoRow label="Created" value={date(company.data.createdAtUtc)} />
@@ -391,13 +390,13 @@ export default function SettingsPage() {
                     <Avatar name={session?.user.fullName} size={34} />
                     <div className="min-w-0">
                       <p className="truncate text-[12.5px] font-medium">{session?.user.fullName}</p>
-                      <p className="truncate text-[11px] text-muted">{session?.user.email}</p>
+                      <p className="truncate text-[12px] text-muted">{session?.user.email}</p>
                     </div>
                     <Badge tone="brand" className="ml-auto">
                       {session?.user.role}
                     </Badge>
                   </div>
-                  <p className="text-[10.5px] leading-relaxed text-muted">
+                  <p className="text-[12px] leading-relaxed text-muted">
                     Role changes and membership are checked by the API on every request. The UI does not grant access on
                     its own.
                   </p>
@@ -416,7 +415,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold">Branches &amp; workspaces</p>
-              <p className="text-[11px] text-muted">
+              <p className="text-[12px] text-muted">
                 Each workspace isolates catalog, inventory, orders, and accounting inside your tenant.
               </p>
             </div>
@@ -448,7 +447,7 @@ export default function SettingsPage() {
                     <TR key={ws.workspaceId}>
                       <TD>
                         <p className="text-[12.5px] font-medium text-ink">{ws.workspaceName}</p>
-                        <p className="font-mono text-[10px] text-muted">{ws.workspaceId}</p>
+                        <p className="font-mono text-[11px] text-muted">{ws.workspaceId}</p>
                       </TD>
                       <TD className="font-mono text-xs">{ws.currencyCode}</TD>
                       <TD className="text-xs text-muted">{ws.timeZone}</TD>
@@ -497,7 +496,7 @@ export default function SettingsPage() {
                 {ROLE_MATRIX.map((row) => (
                   <TR key={row.module}>
                     <TD className="text-[12px] font-medium text-ink">{row.module}</TD>
-                    <TD className="font-mono text-[10.5px] text-muted">{row.permission}</TD>
+                    <TD className="font-mono text-[12px] text-muted">{row.permission}</TD>
                     {(["Viewer", "Staff", "Manager", "Admin", "Owner"] as const).map((role) => (
                       <TD key={role} align="center">
                         {row[role] ? (
@@ -505,7 +504,7 @@ export default function SettingsPage() {
                             <Icon name="check" size={11} />
                           </span>
                         ) : (
-                          <span className="text-xs text-[#c5c7bc]">—</span>
+                          <span className="text-xs text-muted">—</span>
                         )}
                       </TD>
                     ))}
@@ -570,7 +569,7 @@ export default function SettingsPage() {
                   placeholder={session?.user.companyName ?? "Northwind Commerce"}
                 />
               </Field>
-              <div className="rounded-xl border border-line bg-[#faf9f5] p-4 space-y-3">
+              <div className="rounded-xl bg-surface-hover p-4 space-y-3">
                 <Switch
                   checked={config.embeddedPreview}
                   onChange={(checked) => updateConfig({ embeddedPreview: checked })}
@@ -610,7 +609,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold">Workspace team</p>
-              <p className="text-[11px] text-muted">Members can only be added by an administrator.</p>
+              <p className="text-[12px] text-muted">Members can only be added by an administrator.</p>
             </div>
             <Button variant="primary" size="sm" icon="plus" onClick={() => setMemberOpen(true)}>
               Add member
@@ -642,7 +641,7 @@ export default function SettingsPage() {
                         <Avatar name={member.fullName} size={28} />
                         <div className="min-w-0">
                           <p className="truncate text-[12.5px] font-medium">{member.fullName}</p>
-                          <p className="truncate text-[10.5px] text-muted">{member.email}</p>
+                          <p className="truncate text-[12px] text-muted">{member.email}</p>
                         </div>
                       </div>
                     </TD>
@@ -656,10 +655,10 @@ export default function SettingsPage() {
                         {member.isActive ? "Active" : "Disabled"}
                       </Badge>
                     </TD>
-                    <TD className="text-[11px] text-muted">
+                    <TD className="text-[12px] text-muted">
                       {member.lastLoginAtUtc ? relative(member.lastLoginAtUtc) : "Never"}
                     </TD>
-                    <TD className="text-[11px] text-muted">{date(member.createdAtUtc)}</TD>
+                    <TD className="text-[12px] text-muted">{date(member.createdAtUtc)}</TD>
                     <TD align="right">
                       <Button
                         variant="ghost"
@@ -686,7 +685,7 @@ export default function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold">Tax rates</p>
-              <p className="text-[11px] text-muted">Rates are percentages used when calculating line-item tax.</p>
+              <p className="text-[12px] text-muted">Rates are percentages used when calculating line-item tax.</p>
             </div>
             <Button variant="primary" size="sm" icon="plus" onClick={() => openTax()}>
               Add tax rate
@@ -723,8 +722,8 @@ export default function SettingsPage() {
                   <TR key={rate.id}>
                     <TD className="text-[12.5px] font-medium">{rate.name}</TD>
                     <TD align="right" className="num text-[12.5px]">{percent(rate.rate, 2)}</TD>
-                    <TD>{rate.isDefault ? <Badge tone="brand">Default</Badge> : <span className="text-[11px] text-muted">—</span>}</TD>
-                    <TD className="text-[11.5px] text-ink-soft">{rate.isInclusive ? "Tax inclusive" : "Added to price"}</TD>
+                    <TD>{rate.isDefault ? <Badge tone="brand">Default</Badge> : <span className="text-[12px] text-muted">—</span>}</TD>
+                    <TD className="text-[12px] text-ink-soft">{rate.isInclusive ? "Tax inclusive" : "Added to price"}</TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" icon="edit" onClick={() => openTax(rate)}>
@@ -734,7 +733,7 @@ export default function SettingsPage() {
                           type="button"
                           aria-label={`Delete ${rate.name}`}
                           onClick={() => setTaxDelete(rate)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Icon name="trash" size={14} />
                         </button>
@@ -757,7 +756,7 @@ export default function SettingsPage() {
               placeholder="Search action, entity or user…"
               className="w-full sm:max-w-[340px]"
             />
-            <span className="ml-auto text-[10.5px] text-muted">
+            <span className="ml-auto text-[12px] text-muted">
               {number(audit.data?.totalCount ?? 0)} recorded events
             </span>
           </div>
@@ -782,17 +781,17 @@ export default function SettingsPage() {
                 {audit.data.items.map((event) => (
                   <TR key={event.id}>
                     <TD>
-                      <span className="rounded-md border border-line bg-[#faf9f5] px-1.5 py-0.5 font-mono text-[10px] text-ink-soft">
+                      <span className="rounded-md border border-line bg-surface-hover px-1.5 py-0.5 font-mono text-[11px] text-ink-soft">
                         {event.action}
                       </span>
                     </TD>
                     <TD>
-                      <p className="text-[11.5px] font-medium">{event.entityType}</p>
-                      <p className="font-mono text-[9.5px] text-muted">{event.entityId.slice(0, 8)}…</p>
+                      <p className="text-[12px] font-medium">{event.entityType}</p>
+                      <p className="font-mono text-[11px] text-muted">{event.entityId.slice(0, 8)}…</p>
                     </TD>
-                    <TD className="max-w-[260px] truncate text-[11px] text-muted">{event.details ?? "—"}</TD>
-                    <TD className="text-[11.5px] text-ink-soft">{event.userName ?? "System"}</TD>
-                    <TD className="whitespace-nowrap text-[10.5px] text-muted">
+                    <TD className="max-w-[260px] truncate text-[12px] text-muted">{event.details ?? "—"}</TD>
+                    <TD className="text-[12px] text-ink-soft">{event.userName ?? "System"}</TD>
+                    <TD className="whitespace-nowrap text-[12px] text-muted">
                       <span title={dateTime(event.createdAtUtc)}>{relative(event.createdAtUtc)}</span>
                     </TD>
                   </TR>
@@ -909,7 +908,7 @@ export default function SettingsPage() {
               <option value="disabled">Disabled</option>
             </Select>
           </Field>
-          <p className="text-[10.5px] leading-relaxed text-muted">
+          <p className="text-[12px] leading-relaxed text-muted">
             Disabled members cannot sign in to this workspace. Their historical actions remain in the audit log.
           </p>
         </div>
@@ -1077,7 +1076,7 @@ export default function SettingsPage() {
         </div>
       </Modal>
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Settings endpoints require membership in this workspace; administrative writes require the Admin role.
       </div>

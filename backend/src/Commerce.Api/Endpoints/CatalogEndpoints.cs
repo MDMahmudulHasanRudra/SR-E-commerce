@@ -45,6 +45,9 @@ public static class CatalogEndpoints
             return Results.Created($"/api/v1/products/{product.Id}", product);
         }).RequireAuthorization("Manager");
 
+        products.MapPost("/bulk", async (BulkProductAction action, CatalogService catalog, CancellationToken ct) =>
+            Results.Ok(await catalog.BulkAsync(action, ct))).RequireAuthorization("Manager");
+
         products.MapPut("/{id:guid}", async (Guid id, ProductInput input, CatalogService catalog, CancellationToken ct) =>
             Results.Ok(await catalog.UpdateProductAsync(id, input, ct))).RequireAuthorization("Manager");
 

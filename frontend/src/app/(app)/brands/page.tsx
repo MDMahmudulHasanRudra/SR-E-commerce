@@ -95,7 +95,6 @@ export default function BrandsPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Catalog"
         title="Brands"
         description="Manage product manufacturers and brand labels across your workspace catalog."
       >
@@ -111,23 +110,23 @@ export default function BrandsPage() {
 
       <div className="grid gap-3 sm:grid-cols-3">
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Total brands</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Total brands</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(brands.length)}</p>
-          <p className="mt-1 text-[10px] text-muted">In this workspace</p>
+          <p className="mt-1 text-[12px] text-muted">In this workspace</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">With logo</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">With logo</p>
           <p className="num mt-1 text-xl font-semibold leading-none">
             {number(brands.filter((b) => Boolean(b.logoUrl)).length)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">Configured image URLs</p>
+          <p className="mt-1 text-[12px] text-muted">Configured image URLs</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Linked products</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Linked products</p>
           <p className="num mt-1 text-xl font-semibold leading-none">
             {number(brands.reduce((sum, b) => sum + b.productCount, 0))}
           </p>
-          <p className="mt-1 text-[10px] text-muted">Assigned across catalog</p>
+          <p className="mt-1 text-[12px] text-muted">Assigned across catalog</p>
         </Card>
       </div>
 
@@ -139,7 +138,7 @@ export default function BrandsPage() {
             placeholder="Search brands…"
             className="w-full sm:max-w-[320px]"
           />
-          <span className="text-[11px] text-muted">{filtered.length} brand(s)</span>
+          <span className="text-[12px] text-muted">{filtered.length} brand(s)</span>
         </div>
 
         {loading ? (
@@ -174,7 +173,7 @@ export default function BrandsPage() {
                 <TR key={brand.id}>
                   <TD>
                     <div className="flex items-center gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-[#faf9f5] text-muted">
+                      <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-hover text-muted">
                         {brand.logoUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={brand.logoUrl} alt={brand.name} className="h-full w-full object-contain p-1" />
@@ -198,7 +197,7 @@ export default function BrandsPage() {
                         type="button"
                         aria-label={`Delete ${brand.name}`}
                         onClick={() => setDeleting(brand)}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Icon name="trash" size={14} />
                       </button>
@@ -245,12 +244,12 @@ export default function BrandsPage() {
             />
           </Field>
           {form.logoUrl.trim() && (
-            <div className="flex items-center gap-3 rounded-lg border border-line bg-[#faf9f5] p-3">
+            <div className="flex items-center gap-3 rounded-lg border border-line bg-surface-hover p-3">
               <div className="flex h-12 w-12 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={form.logoUrl.trim()} alt="Logo preview" className="h-full w-full object-contain p-1" />
               </div>
-              <span className="text-[11px] text-muted">Logo preview</span>
+              <span className="text-[12px] text-muted">Logo preview</span>
             </div>
           )}
         </div>

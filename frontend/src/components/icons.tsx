@@ -51,7 +51,8 @@ export type IconName =
   | "lock"
   | "info"
   | "folder"
-  | "award";
+  | "award"
+  | "bell";
 
 const paths: Record<IconName, React.ReactNode> = {
   logo: (
@@ -286,6 +287,12 @@ const paths: Record<IconName, React.ReactNode> = {
     <>
       <circle cx="12" cy="9" r="5" />
       <path d="M9.2 13.3 8 21l4-2 4 2-1.2-7.7" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+      <path d="M13.7 21a2 2 0 0 1-3.4 0" />
     </>
   ),
 };

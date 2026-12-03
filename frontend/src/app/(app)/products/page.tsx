@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, download, query, type Paged } from "@/lib/api";
 import { useApi, useDebounced } from "@/lib/hooks";
-import type { Brand, Category, ImportResult, ProductListItem, StockRow } from "@/lib/types";
+import type { Brand, BulkResult, Category, ImportResult, ProductListItem, StockRow } from "@/lib/types";
 import { PRODUCT_CSV_HEADERS, PRODUCT_CSV_SAMPLE_ROWS, downloadCsvRows } from "@/lib/csv";
 import { currency, number } from "@/lib/format";
 import { Icon } from "@/components/icons";
@@ -13,6 +13,8 @@ import {
   Badge,
   Button,
   Card,
+  Checkbox,
+  ConfirmModal,
   EmptyState,
   ErrorState,
   Modal,
@@ -45,6 +47,9 @@ export default function ProductsPage() {
   const [view, setView] = useState<"table" | "grid">("table");
   const [importing, setImporting] = useState(false);
   const [importHelpOpen, setImportHelpOpen] = useState(false);
+  const [selected, setSelected] = useState<string[]>([]);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkConfirm, setBulkConfirm] = useState<null | { action: "archive" | "activate" | "delete"; label: string }>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const debouncedSearch = useDebounced(search);
 
@@ -58,6 +63,10 @@ export default function ProductsPage() {
   useEffect(() => {
     setPage(1);
   }, [debouncedSearch, category, brand, status, lowOnly, sort]);
+
+  useEffect(() => {
+    setSelected([]);
+  }, [debouncedSearch, category, brand, status, lowOnly, sort, page, view]);
 
   const listPath = `/api/v1/products${query({
     search: debouncedSearch,
@@ -117,10 +126,52 @@ export default function ProductsPage() {
     }
   }
 
+  const allSelected = Boolean(data && data.items.length > 0 && data.items.every((product) => selected.includes(product.id)));
+
+  function toggleAll(checked: boolean) {
+    if (!data) return;
+    setSelected(checked ? data.items.map((product) => product.id) : []);
+  }
+
+  function toggleOne(id: string, checked: boolean) {
+    setSelected((current) => (checked ? [...new Set([...current, id])] : current.filter((value) => value !== id)));
+  }
+
+  async function runBulk(action: "archive" | "activate" | "delete") {
+    if (selected.length === 0) return;
+    setBulkBusy(true);
+    try {
+      const result = await api<BulkResult>("/api/v1/products/bulk", {
+        method: "POST",
+        body: { ids: selected, action },
+      });
+      await reload();
+      push({
+        tone: result.errors.length > 0 ? "info" : "success",
+        title:
+          action === "delete"
+            ? `${result.affected} product(s) removed`
+            : action === "archive"
+              ? `${result.affected} product(s) archived`
+              : `${result.affected} product(s) activated`,
+        description: result.errors.length > 0 ? result.errors.slice(0, 2).join(" ") : undefined,
+      });
+      setSelected([]);
+      setBulkConfirm(null);
+    } catch (cause) {
+      push({
+        tone: "error",
+        title: "Bulk action failed",
+        description: cause instanceof Error ? cause.message : "Try again.",
+      });
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Catalog"
         title="Products"
         description="Everything you sell, with variants, pricing and live stock visibility."
       >
@@ -161,16 +212,16 @@ export default function ProductsPage() {
             <span
               className={cn(
                 "flex h-8 w-8 items-center justify-center rounded-lg border",
-                stat.tone === "brand" && "border-[#cfe2d6] bg-brand-soft text-brand",
+                stat.tone === "brand" && "border-brand/20 bg-brand-soft text-brand",
                 stat.tone === "emerald" && "border-emerald-200 bg-emerald-50 text-emerald-700",
-                stat.tone === "zinc" && "border-[#e3e0d6] bg-[#f4f2eb] text-[#70746a]",
+                stat.tone === "zinc" && "border-line bg-surface-sunken text-muted",
                 stat.tone === "amber" && "border-amber-200 bg-amber-50 text-amber-700",
               )}
             >
               <Icon name={stat.icon} size={15} />
             </span>
             <div>
-              <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
               <p className="num mt-0.5 text-lg font-semibold leading-none">{number(stat.value)}</p>
             </div>
           </Card>
@@ -226,15 +277,16 @@ export default function ProductsPage() {
             >
               <Icon name="alert" size={13} /> Low stock
             </button>
-            <div className="col-span-2 flex rounded-lg border border-line bg-[#f3f1ea] p-0.5 sm:col-span-1">
+            <div className="col-span-2 flex rounded-lg border border-line bg-surface-sunken p-0.5 sm:col-span-1">
               {(["table", "grid"] as const).map((mode) => (
                 <button
                   key={mode}
                   type="button"
                   onClick={() => setView(mode)}
                   aria-label={`${mode} view`}
+                  aria-pressed={view === mode}
                   className={cn(
-                    "flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[10.5px] font-medium capitalize transition-colors",
+                    "flex flex-1 items-center justify-center gap-1 rounded-md px-2 py-1.5 text-[12px] font-medium capitalize transition-colors",
                     view === mode ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink-soft",
                   )}
                 >
@@ -245,6 +297,43 @@ export default function ProductsPage() {
             </div>
           </div>
         </div>
+
+        {selected.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 border-b border-line bg-brand-soft/60 px-3.5 py-2.5">
+            <span className="mr-1 text-[12px] font-medium text-brand">
+              {selected.length} selected
+            </span>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="check"
+              loading={bulkBusy}
+              onClick={() => void runBulk("activate")}
+            >
+              Activate
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon="layers"
+              loading={bulkBusy}
+              onClick={() => void runBulk("archive")}
+            >
+              Archive
+            </Button>
+            <Button
+              variant="danger"
+              size="sm"
+              icon="trash"
+              onClick={() => setBulkConfirm({ action: "delete", label: "Delete" })}
+            >
+              Delete
+            </Button>
+            <Button variant="ghost" size="sm" icon="close" onClick={() => setSelected([])}>
+              Clear
+            </Button>
+          </div>
+        )}
 
         {loading ? (
           <TableSkeleton rows={8} columns={6} />
@@ -267,6 +356,9 @@ export default function ProductsPage() {
           <Table className="min-w-[800px]">
             <THead>
               <tr>
+                <TH className="w-10">
+                  <Checkbox checked={allSelected} onChange={toggleAll} ariaLabel="Select all products" />
+                </TH>
                 <TH>Product</TH>
                 <TH>Category</TH>
                 <TH align="right">Price</TH>
@@ -278,11 +370,21 @@ export default function ProductsPage() {
             <tbody>
               {data.items.map((product) => {
                 const low = lowStockProducts.has(product.id);
+                const checked = selected.includes(product.id);
                 return (
                   <TR key={product.id} onClick={() => router.push(`/products/${product.id}`)}>
                     <TD>
+                      <div onClick={(event) => event.stopPropagation()}>
+                        <Checkbox
+                          checked={checked}
+                          onChange={(value) => toggleOne(product.id, value)}
+                          ariaLabel={`Select ${product.name}`}
+                        />
+                      </div>
+                    </TD>
+                    <TD>
                       <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-[#f7f5ef] text-[#7d8276]">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-sunken text-muted">
                           {product.imageUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
@@ -292,26 +394,26 @@ export default function ProductsPage() {
                         </span>
                         <div className="min-w-0">
                           <p className="truncate text-[12.5px] font-medium text-ink">{product.name}</p>
-                          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[10px] text-muted">
+                          <p className="mt-0.5 flex items-center gap-1.5 font-mono text-[11px] text-muted">
                             {product.sku}
-                            {product.isFeatured && <span className="text-amber-600">★ featured</span>}
+                            {product.isFeatured && <span className="text-amber-700">★ featured</span>}
                           </p>
                         </div>
                       </div>
                     </TD>
                     <TD>
                       <p className="text-[12px] text-ink-soft">{product.categoryName ?? "Uncategorized"}</p>
-                      <p className="mt-0.5 text-[10.5px] text-muted">{product.brandName ?? "No brand"}</p>
+                      <p className="mt-0.5 text-[12px] text-muted">{product.brandName ?? "No brand"}</p>
                     </TD>
                     <TD align="right">
                       <p className="num text-[12.5px] font-medium">{currency(product.price, product.currencyCode)}</p>
-                      <p className="num mt-0.5 text-[10px] text-muted">
+                      <p className="num mt-0.5 text-[12px] text-muted">
                         cost {currency(product.costPrice, product.currencyCode)}
                       </p>
                     </TD>
                     <TD>
                       <div className="w-[104px]">
-                        <div className="flex items-center justify-between text-[11px]">
+                        <div className="flex items-center justify-between text-[12px]">
                           <span className="num font-medium text-ink-soft">
                             {number(product.stock)}
                             <span className="font-normal text-muted"> on hand</span>
@@ -360,7 +462,7 @@ export default function ProductsPage() {
                   className="group rounded-xl border border-line bg-surface p-4 transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-md"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-line bg-[#f7f5ef] text-[#7d8276]">
+                    <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg border border-line bg-surface-sunken text-muted">
                       {product.imageUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img src={product.imageUrl} alt={product.name} className="h-full w-full object-cover" />
@@ -373,21 +475,21 @@ export default function ProductsPage() {
                   <p className="mt-3 truncate text-[13px] font-medium text-ink group-hover:text-brand">
                     {product.name}
                   </p>
-                  <p className="mt-0.5 font-mono text-[10px] text-muted">{product.sku}</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted">{product.sku}</p>
                   <div className="mt-3 flex items-end justify-between gap-2">
                     <div>
                       <p className="num text-[15px] font-semibold">{currency(product.price, product.currencyCode)}</p>
-                      <p className="text-[10px] text-muted">{product.categoryName ?? "Uncategorized"}</p>
+                      <p className="text-[12px] text-muted">{product.categoryName ?? "Uncategorized"}</p>
                     </div>
                     <div className="text-right">
-                      <p className={cn("num text-[12px] font-medium", low ? "text-rose-600" : "text-ink-soft")}>
+                      <p className={cn("num text-[12px] font-medium", low ? "text-rose-700" : "text-ink-soft")}>
                         {number(product.stock)}
                       </p>
-                      <p className="text-[10px] text-muted">on hand</p>
+                      <p className="text-[12px] text-muted">on hand</p>
                     </div>
                   </div>
                   {low && (
-                    <div className="mt-2 flex items-center gap-1 text-[10px] font-medium text-rose-600">
+                    <div className="mt-2 flex items-center gap-1 text-[12px] font-medium text-rose-700">
                       <Icon name="alert" size={11} /> Below reorder point
                     </div>
                   )}
@@ -409,7 +511,7 @@ export default function ProductsPage() {
         )}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-3 text-[10.5px] text-muted">
+      <div className="flex flex-wrap items-center gap-3 text-[12px] text-muted">
         <span className="flex items-center gap-1.5">
           <Icon name="sparkle" size={11} /> Effective prices are computed server-side, including live offers.
         </span>
@@ -459,6 +561,16 @@ export default function ProductsPage() {
           </p>
         </div>
       </Modal>
+
+      <ConfirmModal
+        open={Boolean(bulkConfirm)}
+        onClose={() => setBulkConfirm(null)}
+        onConfirm={() => void runBulk(bulkConfirm?.action ?? "delete")}
+        title={`Delete ${selected.length} product(s)?`}
+        description="Products are soft-deleted and disappear from the catalog and stock views. Historical order lines are kept."
+        confirmLabel="Delete products"
+        loading={bulkBusy}
+      />
     </div>
   );
 }

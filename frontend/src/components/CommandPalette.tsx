@@ -21,9 +21,12 @@ const QUICK_ROUTES: QuickAction[] = [
   { label: "Inventory", href: "/inventory", hint: "Warehouses & movements", icon: "warehouse" },
   { label: "Orders", href: "/orders", hint: "Sales & fulfilment", icon: "orders" },
   { label: "New order", href: "/orders?new=1", hint: "Create sales order", icon: "plus" },
+  { label: "Memos", href: "/memos", hint: "Quotes & memo invoices", icon: "receipt" },
+  { label: "New memo", href: "/memos?new=1", hint: "Create sales memo", icon: "plus" },
   { label: "Customers", href: "/customers", hint: "CRM & external links", icon: "users" },
   { label: "Offers & coupons", href: "/offers", hint: "Promotions & quote calculator", icon: "tag" },
   { label: "Purchasing", href: "/purchasing", hint: "Suppliers & POs", icon: "truck" },
+  { label: "Employees", href: "/employees", hint: "Payroll & salary history", icon: "users" },
   { label: "Finance", href: "/finance", hint: "Payments, refunds, expenses", icon: "wallet" },
   { label: "Reports", href: "/reports", hint: "Analytics & CSV exports", icon: "chart" },
   { label: "Settings", href: "/settings", hint: "Company, team, roles, theme", icon: "settings" },
@@ -98,7 +101,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[80] flex items-start justify-center bg-[#0e100c]/45 p-4 pt-[10vh] backdrop-blur-[2px]"
+      className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/45 p-4 pt-[10vh] backdrop-blur-[2px]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -116,16 +119,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             value={term}
             onChange={(event) => setTerm(event.target.value)}
             placeholder="Search products, orders, customers, or jump to a page…"
-            className="w-full bg-transparent text-sm text-ink placeholder:text-[#a6a99e] focus:outline-none"
+            className="w-full bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
           />
           {loading && <Spinner size={14} className="text-brand" />}
           <Kbd>Esc</Kbd>
         </div>
 
-        <div className="max-h-[60vh] divide-y divide-[#efede5] overflow-y-auto">
+        <div className="max-h-[60vh] divide-y divide-line-faint overflow-y-auto">
           {products.length > 0 && (
             <div className="p-2">
-              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                 Products
               </p>
               {products.map((product) => (
@@ -133,12 +136,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   key={product.id}
                   type="button"
                   onClick={() => go(`/products/${product.id}`)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-[#f5f3ec]"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-sunken"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Icon name="box" size={14} className="shrink-0 text-muted" />
                     <span className="truncate font-medium text-ink">{product.name}</span>
-                    <span className="font-mono text-[10px] text-muted">{product.sku}</span>
+                    <span className="font-mono text-[11px] text-muted">{product.sku}</span>
                   </span>
                   <span className="num shrink-0 font-medium text-ink-soft">
                     {currency(product.price, product.currencyCode)}
@@ -150,7 +153,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
           {orders.length > 0 && (
             <div className="p-2">
-              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                 Orders
               </p>
               {orders.map((order) => (
@@ -158,7 +161,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   key={order.id}
                   type="button"
                   onClick={() => go(`/orders/${order.id}`)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-[#f5f3ec]"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-sunken"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Icon name="orders" size={14} className="shrink-0 text-muted" />
@@ -176,7 +179,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
           {customers.length > 0 && (
             <div className="p-2">
-              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+              <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
                 Customers
               </p>
               {customers.map((customer) => (
@@ -184,21 +187,21 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   key={customer.id}
                   type="button"
                   onClick={() => go(`/customers/${customer.id}`)}
-                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-[#f5f3ec]"
+                  className="flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-sunken"
                 >
                   <span className="flex min-w-0 items-center gap-2.5">
                     <Icon name="users" size={14} className="shrink-0 text-muted" />
                     <span className="truncate font-medium text-ink">{customer.displayName}</span>
-                    <span className="truncate text-[11px] text-muted">{customer.email ?? customer.phone ?? ""}</span>
+                    <span className="truncate text-[12px] text-muted">{customer.email ?? customer.phone ?? ""}</span>
                   </span>
-                  <span className="num shrink-0 text-[11px] text-muted">{customer.orderCount} orders</span>
+                  <span className="num shrink-0 text-[12px] text-muted">{customer.orderCount} orders</span>
                 </button>
               ))}
             </div>
           )}
 
           <div className="p-2">
-            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted">
+            <p className="px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-muted">
               Navigate
             </p>
             {filteredRoutes.length === 0 ? (
@@ -210,12 +213,12 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                     key={route.href}
                     type="button"
                     onClick={() => go(route.href)}
-                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-[#f5f3ec]"
+                    className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors hover:bg-surface-sunken"
                   >
                     <Icon name={route.icon} size={14} className="shrink-0 text-brand" />
                     <span className="min-w-0">
                       <span className="block truncate font-medium text-ink">{route.label}</span>
-                      <span className="block truncate text-[10px] text-muted">{route.hint}</span>
+                      <span className="block truncate text-[12px] text-muted">{route.hint}</span>
                     </span>
                   </button>
                 ))}

@@ -25,6 +25,8 @@ public class PurchaseOrder : WorkspaceEntity
     public decimal Total { get; set; }
     public decimal AmountPaid { get; set; }
     public string CurrencyCode { get; set; } = "USD";
+    /// <summary>FX rate frozen when the bill was booked (RMB→BDT for China suppliers).</summary>
+    public decimal FxRate { get; set; } = 1m;
     public string? Notes { get; set; }
 }
 
@@ -36,6 +38,8 @@ public class PurchaseOrderItem : WorkspaceEntity
     public string Sku { get; set; } = string.Empty;
     public int QuantityOrdered { get; set; }
     public int QuantityReceived { get; set; }
+    /// <summary>Total quantity departed China across shipments. In transit = this − received.</summary>
+    public int QuantityShipped { get; set; }
     public decimal UnitCost { get; set; }
     public decimal LineTotal { get; set; }
 }
@@ -54,6 +58,11 @@ public class SupplierPayment : WorkspaceEntity
     public Guid SupplierId { get; set; }
     public Guid? PurchaseOrderId { get; set; }
     public decimal Amount { get; set; }
+    /// <summary>Settlement currency (RMB for China suppliers, else workspace base).</summary>
+    public string CurrencyCode { get; set; } = "BDT";
+    /// <summary>FX rate used at settlement, preserved per transaction (spec §8).</summary>
+    public decimal FxRate { get; set; } = 1m;
+    public decimal BdtAmount { get; set; }
     public DateTime PaidAtUtc { get; set; } = DateTime.UtcNow;
     public string Method { get; set; } = "bank";
     public string? Reference { get; set; }

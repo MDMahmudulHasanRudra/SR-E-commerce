@@ -67,32 +67,22 @@ export default function RegisterPage() {
 
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1fr_1.15fr]">
-      <section className="relative hidden flex-col justify-between overflow-hidden bg-sidebar px-10 py-9 text-[#e9ebe2] lg:flex xl:px-14">
-        <div className="grid-paper pointer-events-none absolute inset-0 opacity-70" />
-        <div
-          className="pointer-events-none absolute -right-32 -top-32 h-[420px] w-[420px] rounded-full opacity-[0.16] blur-3xl"
-          style={{ background: "radial-gradient(circle, #d8f36b 0%, transparent 70%)" }}
-        />
-
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-sidebar px-10 py-9 text-sidebar-fg lg:flex xl:px-14">
         <div className="relative flex items-center gap-3">
-          <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-lime text-[#171914]">
+          <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-lime text-lime-ink">
             <Icon name="logo" size={21} />
           </span>
           <div>
             <p className="text-[14px] font-semibold leading-tight text-white">Commerce ERP</p>
-            <p className="mt-0.5 text-[10.5px] uppercase tracking-[0.16em] text-[#8d9284]">Standalone workspace</p>
+            <p className="mt-0.5 text-[11px] uppercase tracking-[0.16em] text-sidebar-muted">Standalone workspace</p>
           </div>
         </div>
 
         <div className="relative max-w-[460px]">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.045] px-2.5 py-1 text-[10.5px] font-medium uppercase tracking-[0.12em] text-[#c3c7b8]">
-            <span className="h-1.5 w-1.5 rounded-full bg-lime" />
-            Isolated tenant provisioning
-          </span>
-          <h1 className="mt-5 text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-white xl:text-[44px]">
+          <h1 className="text-[38px] font-semibold leading-[1.08] tracking-[-0.03em] text-white xl:text-[44px]">
             Launch a dedicated store workspace in seconds.
           </h1>
-          <p className="mt-4 text-[13.5px] leading-relaxed text-[#a6ab9d]">
+          <p className="mt-4 text-[13.5px] leading-relaxed text-sidebar-muted">
             Registration creates an isolated tenant, primary workspace, default warehouse, tax rate, and owner role —
             ready for standalone operations or later Get Assist connection.
           </p>
@@ -102,8 +92,8 @@ export default function RegisterPage() {
               ["warehouse", "Default warehouse & tax rate pre-configured"],
               ["plug", "Optional demo catalog & orders for instant evaluation"],
             ].map(([icon, label]) => (
-              <li key={label} className="flex items-center gap-2.5 text-[12.5px] text-[#c8ccbe]">
-                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-lime">
+              <li key={label} className="flex items-center gap-2.5 text-[12.5px] text-sidebar-fg/80">
+                <span className="flex h-6 w-6 items-center justify-center rounded-md border border-sidebar-line bg-sidebar-hover text-lime">
                   <Icon name={icon as "shield" | "warehouse" | "plug"} size={13} />
                 </span>
                 {label}
@@ -112,7 +102,7 @@ export default function RegisterPage() {
           </ul>
         </div>
 
-        <p className="relative text-[10px] uppercase tracking-[0.14em] text-[#646a5c]">
+        <p className="relative text-[11px] uppercase tracking-[0.14em] text-sidebar-group">
           Commerce v1 · Tenant registration
         </p>
       </section>
@@ -132,8 +122,7 @@ export default function RegisterPage() {
 
         <div className="flex flex-1 items-center justify-center px-5 py-8 sm:px-10">
           <div className="w-full max-w-[440px]">
-            <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted">Create tenant</p>
-            <h2 className="mt-2 text-[28px] font-semibold leading-tight tracking-[-0.025em]">
+            <h2 className="text-[28px] font-semibold leading-tight tracking-[-0.025em]">
               Register your business
             </h2>
             <p className="mt-1.5 text-[12.5px] leading-relaxed text-muted">
@@ -142,7 +131,7 @@ export default function RegisterPage() {
 
             <form onSubmit={onSubmit} className="mt-6 space-y-4">
               {error && (
-                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[11.5px] leading-relaxed text-rose-700">
+                <div className="flex items-start gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2.5 text-[12px] leading-relaxed text-rose-700">
                   <Icon name="alert" size={14} className="mt-0.5 shrink-0" />
                   <span>{error}</span>
                 </div>
@@ -212,14 +201,14 @@ export default function RegisterPage() {
                   <button
                     type="button"
                     onClick={() => setShowPassword((value) => !value)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[10.5px] font-medium text-muted transition-colors hover:text-ink"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded px-1.5 py-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
                   >
                     {showPassword ? "Hide" : "Show"}
                   </button>
                 </div>
               </Field>
 
-              <div className="rounded-xl border border-line bg-[#faf9f5] p-3.5">
+              <div className="rounded-xl border border-line bg-surface-hover p-3.5">
                 <Switch
                   checked={seedDemoData}
                   onChange={setSeedDemoData}

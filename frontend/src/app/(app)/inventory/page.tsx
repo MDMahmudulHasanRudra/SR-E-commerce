@@ -341,7 +341,6 @@ export default function InventoryPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Catalog"
         title="Inventory"
         description="Stock levels, movements and warehouses — scoped to this workspace and tenant."
       >
@@ -375,15 +374,15 @@ export default function InventoryPage() {
                 "flex h-8 w-8 items-center justify-center rounded-lg border",
                 stat.tone === "amber"
                   ? "border-amber-200 bg-amber-50 text-amber-700"
-                  : "border-[#cfe2d6] bg-brand-soft text-brand",
+                  : "border-brand/20 bg-brand-soft text-brand",
               )}
             >
               <Icon name={stat.icon} size={15} />
             </span>
             <div className="min-w-0">
-              <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
+              <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{stat.label}</p>
               <p className="num mt-0.5 truncate text-lg font-semibold leading-none">{stat.value}</p>
-              <p className="mt-0.5 truncate text-[10px] text-muted">{stat.hint}</p>
+              <p className="mt-0.5 truncate text-[12px] text-muted">{stat.hint}</p>
             </div>
           </Card>
         ))}
@@ -399,7 +398,7 @@ export default function InventoryPage() {
             { value: "warehouses", label: "Warehouses", count: warehouses.data?.length },
           ]}
         />
-        <div className="text-[10.5px] text-muted">
+        <div className="text-[12px] text-muted">
           {lowOnly ? (
             <button
               type="button"
@@ -484,7 +483,7 @@ export default function InventoryPage() {
                     <TR key={`${row.variantId}-${row.warehouseId}`}>
                       <TD>
                         <p className="text-[12.5px] font-medium text-ink">{row.productName}</p>
-                        <p className="mt-0.5 font-mono text-[10px] text-muted">
+                        <p className="mt-0.5 font-mono text-[11px] text-muted">
                           {row.sku} · {row.variantName}
                         </p>
                       </TD>
@@ -496,15 +495,15 @@ export default function InventoryPage() {
                         {number(row.reserved)}
                       </TD>
                       <TD align="right">
-                        <span className={cn("num text-[12px] font-medium", low ? "text-rose-600" : "text-ink")}>
+                        <span className={cn("num text-[12px] font-medium", low ? "text-rose-700" : "text-ink")}>
                           {number(row.available)}
                         </span>
                       </TD>
                       <TD>
                         <div className="w-[92px]">
-                          <div className="flex items-center justify-between text-[10.5px]">
+                          <div className="flex items-center justify-between text-[12px]">
                             <span className="num text-muted">{row.reorderPoint}</span>
-                            {low ? <Badge tone="rose">Low</Badge> : <span className="text-emerald-600">OK</span>}
+                            {low ? <Badge tone="rose">Low</Badge> : <span className="text-emerald-700">OK</span>}
                           </div>
                           <ProgressBar
                             value={row.available}
@@ -590,7 +589,7 @@ export default function InventoryPage() {
                 </option>
               ))}
             </Select>
-            <span className="ml-auto text-[10.5px] text-muted">
+            <span className="ml-auto text-[12px] text-muted">
               Every quantity change is recorded with a balance snapshot.
             </span>
           </div>
@@ -616,19 +615,19 @@ export default function InventoryPage() {
               <tbody>
                 {movements.data.items.map((movement) => (
                   <TR key={movement.id}>
-                    <TD className="whitespace-nowrap text-[11px] text-muted">{dateTime(movement.createdAtUtc)}</TD>
+                    <TD className="whitespace-nowrap text-[12px] text-muted">{dateTime(movement.createdAtUtc)}</TD>
                     <TD>
                       <p className="text-[12px] font-medium">{movement.productName}</p>
-                      <p className="mt-0.5 font-mono text-[10px] text-muted">{movement.sku}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-muted">{movement.sku}</p>
                     </TD>
-                    <TD className="text-[11.5px] text-muted">{movement.warehouseName}</TD>
+                    <TD className="text-[12px] text-muted">{movement.warehouseName}</TD>
                     <TD>
                       <Badge tone={movementTone[movement.type] ?? "zinc"} dot>
                         {statusLabel(movement.type)}
                       </Badge>
                     </TD>
                     <TD align="right">
-                      <span className={cn("num text-[12px] font-medium", movement.quantity >= 0 ? "text-emerald-700" : "text-rose-600")}>
+                      <span className={cn("num text-[12px] font-medium", movement.quantity >= 0 ? "text-emerald-700" : "text-rose-700")}>
                         {movement.quantity >= 0 ? "+" : ""}
                         {number(movement.quantity)}
                       </span>
@@ -637,8 +636,8 @@ export default function InventoryPage() {
                       {number(movement.balanceAfter)}
                     </TD>
                     <TD className="max-w-[180px]">
-                      <p className="truncate text-[11px] text-ink-soft">{movement.reference ?? "—"}</p>
-                      {movement.note && <p className="mt-0.5 truncate text-[10px] text-muted">{movement.note}</p>}
+                      <p className="truncate text-[12px] text-ink-soft">{movement.reference ?? "—"}</p>
+                      {movement.note && <p className="mt-0.5 truncate text-[12px] text-muted">{movement.note}</p>}
                     </TD>
                   </TR>
                 ))}
@@ -664,7 +663,7 @@ export default function InventoryPage() {
           {(warehouses.data ?? []).map((warehouse) => (
             <Card key={warehouse.id} className="p-5">
               <div className="flex items-start justify-between gap-2">
-                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#cfe2d6] bg-brand-soft text-brand">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-brand/20 bg-brand-soft text-brand">
                   <Icon name="warehouse" size={17} />
                 </span>
                 <div className="flex items-center gap-1">
@@ -679,7 +678,7 @@ export default function InventoryPage() {
                           type="button"
                           aria-label={`Delete ${warehouse.name}`}
                           onClick={() => setWarehouseDelete(warehouse)}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Icon name="trash" size={14} />
                         </button>
@@ -689,16 +688,16 @@ export default function InventoryPage() {
                 </div>
               </div>
               <h3 className="mt-3 text-[13px] font-semibold">{warehouse.name}</h3>
-              <p className="mt-0.5 font-mono text-[10px] text-muted">{warehouse.code}</p>
-              <p className="mt-2 min-h-[16px] text-[11px] text-muted">{warehouse.address || "No address recorded"}</p>
+              <p className="mt-0.5 font-mono text-[11px] text-muted">{warehouse.code}</p>
+              <p className="mt-2 min-h-[16px] text-[12px] text-muted">{warehouse.address || "No address recorded"}</p>
               <div className="mt-4 grid grid-cols-2 gap-2 border-t border-line pt-3">
                 <div>
                   <p className="num text-[15px] font-semibold">{number(warehouse.unitsOnHand)}</p>
-                  <p className="text-[10px] text-muted">Units on hand</p>
+                  <p className="text-[12px] text-muted">Units on hand</p>
                 </div>
                 <div>
                   <p className="num text-[15px] font-semibold">{number(warehouse.variantCount)}</p>
-                  <p className="text-[10px] text-muted">Variants tracked</p>
+                  <p className="text-[12px] text-muted">Variants tracked</p>
                 </div>
               </div>
             </Card>
@@ -767,14 +766,15 @@ export default function InventoryPage() {
           </Field>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Direction">
-              <div className="flex rounded-lg border border-line bg-[#f3f1ea] p-0.5">
+              <div className="flex rounded-lg border border-line bg-surface-sunken p-0.5">
                 {(["add", "remove"] as const).map((direction) => (
                   <button
                     key={direction}
                     type="button"
                     onClick={() => setAdjustForm({ ...adjustForm, direction })}
+                    aria-pressed={adjustForm.direction === direction}
                     className={cn(
-                      "flex-1 rounded-md py-1.5 text-[11px] font-medium capitalize transition-colors",
+                      "flex-1 rounded-md py-1.5 text-[12px] font-medium capitalize transition-colors",
                       adjustForm.direction === direction
                         ? "bg-surface text-ink shadow-sm"
                         : "text-muted hover:text-ink-soft",
@@ -804,7 +804,7 @@ export default function InventoryPage() {
             />
           </Field>
           {activeVariant && (
-            <div className="rounded-lg bg-[#faf9f5] px-3 py-2 text-[11px] text-muted">
+            <div className="rounded-lg bg-surface-hover px-3 py-2 text-[12px] text-muted">
               Current on hand at this warehouse:{" "}
               <span className="num font-medium text-ink-soft">{onHandForSelection ?? 0}</span>
             </div>
@@ -945,7 +945,7 @@ export default function InventoryPage() {
               type="checkbox"
               checked={warehouseForm.isDefault}
               onChange={(event) => setWarehouseForm({ ...warehouseForm, isDefault: event.target.checked })}
-              className="h-4 w-4 rounded border-line accent-[#1d5d45]"
+              className="h-4 w-4 rounded border-line accent-brand"
             />
             Make this the default warehouse
           </label>
@@ -1014,18 +1014,18 @@ export default function InventoryPage() {
             {lowStockRows.slice(0, 6).map((row) => (
               <div
                 key={row.variantId}
-                className="flex items-center gap-3 rounded-lg border border-line bg-[#faf9f5] px-3 py-2.5"
+                className="flex items-center gap-3 rounded-lg bg-surface-hover px-3 py-2.5"
               >
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-600">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-rose-50 text-rose-700">
                   <Icon name="alert" size={13} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-[11.5px] font-medium">{row.productName}</p>
-                  <p className="mt-0.5 font-mono text-[9.5px] text-muted">{row.sku}</p>
+                  <p className="truncate text-[12px] font-medium">{row.productName}</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted">{row.sku}</p>
                 </div>
                 <div className="text-right">
-                  <p className="num text-[11.5px] font-medium text-rose-600">{row.available}</p>
-                  <p className="text-[9.5px] text-muted">of {row.reorderPoint}</p>
+                  <p className="num text-[12px] font-medium text-rose-700">{row.available}</p>
+                  <p className="text-[12px] text-muted">of {row.reorderPoint}</p>
                 </div>
               </div>
             ))}

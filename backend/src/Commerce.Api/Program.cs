@@ -15,6 +15,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.FileProviders;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -105,6 +106,14 @@ app.UseMiddleware<CorrelationMiddleware>();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<SecurityHeadersMiddleware>();
 
+var mediaOptions = app.Services.GetRequiredService<MediaOptions>();
+Directory.CreateDirectory(mediaOptions.RootPath);
+app.UseStaticFiles(new StaticFileOptions
+{
+    FileProvider = new PhysicalFileProvider(mediaOptions.RootPath),
+    RequestPath = mediaOptions.RequestPath
+});
+
 if (app.Configuration.GetValue("RateLimiting:Enabled", true))
     app.UseRateLimiter();
 
@@ -153,10 +162,16 @@ app.MapInventoryEndpoints();
 app.MapCustomerEndpoints();
 app.MapOrderEndpoints();
 app.MapPurchasingEndpoints();
+app.MapLedgerEndpoints();
 app.MapFinanceEndpoints();
+app.MapFundEndpoints();
+app.MapMemoEndpoints();
+app.MapHrEndpoints();
 app.MapSettingsEndpoints();
 app.MapReportEndpoints();
 app.MapIntegrationEndpoints();
+app.MapNotificationEndpoints();
+app.MapMediaEndpoints();
 
 await InitializeAsync(app);
 

@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
+import { api } from "@/lib/api";
 import { Icon } from "./icons";
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, Select, Switch, Textarea } from "./ui";
-import type { Brand, Category, ProductDetail } from "@/lib/types";
+import type { Brand, Category, MediaAsset, ProductDetail } from "@/lib/types";
 
 export type ProductPayload = {
   name: string;
@@ -351,7 +352,7 @@ export function ProductForm({
               </div>
             </div>
             {Number(basePrice) > 0 && Number(costPrice) > 0 && (
-              <p className="rounded-lg bg-[#faf9f5] px-3 py-2 text-[11px] text-muted">
+              <p className="rounded-lg bg-surface-hover px-3 py-2 text-[12px] text-muted">
                 Gross margin at base price:{" "}
                 <span className="num font-medium text-ink-soft">
                   {(((Number(basePrice) - Number(costPrice)) / Number(basePrice)) * 100).toFixed(1)}%
@@ -373,7 +374,7 @@ export function ProductForm({
           />
           <CardBody className="space-y-3">
             {variants.map((variant, idx) => (
-              <div key={variant.key} className="rounded-xl border border-line bg-[#faf9f5] p-3.5">
+              <div key={variant.key} className="rounded-xl border border-line bg-surface-hover p-3.5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-semibold text-ink">Variant {idx + 1}</span>
@@ -387,7 +388,7 @@ export function ProductForm({
                       <button
                         type="button"
                         onClick={() => setDefaultVariant(variant.key)}
-                        className="text-[11px] font-medium text-brand hover:underline"
+                        className="text-[12px] font-medium text-brand hover:underline"
                       >
                         Set default
                       </button>
@@ -396,7 +397,7 @@ export function ProductForm({
                       type="button"
                       disabled={variants.length <= 1}
                       onClick={() => setVariants((prev) => prev.filter((item) => item.key !== variant.key))}
-                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-600 disabled:opacity-30"
+                      className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-700 disabled:opacity-30"
                       aria-label="Remove variant"
                     >
                       <Icon name="trash" size={13} />
@@ -522,18 +523,18 @@ export function ProductForm({
             {imageList.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-3">
                 {imageList.map((url, idx) => (
-                  <div key={`${url}-${idx}`} className="overflow-hidden rounded-xl border border-line bg-[#faf9f5]">
+                  <div key={`${url}-${idx}`} className="overflow-hidden rounded-xl border border-line bg-surface-hover">
                     <div className="relative flex h-28 items-center justify-center overflow-hidden bg-surface">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={url} alt={`Product media ${idx + 1}`} className="h-full w-full object-cover" />
                       {idx === 0 && (
-                        <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[9.5px] font-medium text-white">
+                        <span className="absolute left-2 top-2 rounded-full bg-ink/80 px-2 py-0.5 text-[12px] font-medium text-white">
                           Primary
                         </span>
                       )}
                     </div>
                     <div className="flex items-center justify-between gap-1 px-2.5 py-2">
-                      <span className="truncate font-mono text-[10px] text-muted" title={url}>
+                      <span className="truncate font-mono text-[11px] text-muted" title={url}>
                         {url}
                       </span>
                       <div className="flex shrink-0 items-center gap-0.5">
@@ -541,7 +542,7 @@ export function ProductForm({
                           type="button"
                           disabled={idx === 0}
                           onClick={() => moveImage(idx, -1)}
-                          className="rounded p-1 text-muted hover:bg-[#ecebe4] disabled:opacity-30"
+                          className="rounded p-1 text-muted hover:bg-surface-sunken disabled:opacity-30"
                           aria-label="Move image earlier"
                         >
                           <Icon name="chevronLeft" size={12} />
@@ -550,7 +551,7 @@ export function ProductForm({
                           type="button"
                           disabled={idx === imageList.length - 1}
                           onClick={() => moveImage(idx, 1)}
-                          className="rounded p-1 text-muted hover:bg-[#ecebe4] disabled:opacity-30"
+                          className="rounded p-1 text-muted hover:bg-surface-sunken disabled:opacity-30"
                           aria-label="Move image later"
                         >
                           <Icon name="chevronRight" size={12} />
@@ -558,7 +559,7 @@ export function ProductForm({
                         <button
                           type="button"
                           onClick={() => setImageList((prev) => prev.filter((_, i) => i !== idx))}
-                          className="rounded p-1 text-muted hover:bg-rose-50 hover:text-rose-600"
+                          className="rounded p-1 text-muted hover:bg-rose-50 hover:text-rose-700"
                           aria-label="Remove image"
                         >
                           <Icon name="trash" size={12} />
@@ -609,7 +610,7 @@ export function ProductForm({
                 ))}
               </Select>
             </Field>
-            <div className="rounded-lg border border-dashed border-line-strong bg-[#faf9f5] p-3 text-[11px] leading-relaxed text-muted">
+            <div className="rounded-lg border border-dashed border-line-strong bg-surface-hover p-3 text-[12px] leading-relaxed text-muted">
               Stock is tracked per variant and per warehouse. Add opening stock from the Inventory page after
               creating the product.
             </div>
@@ -618,16 +619,16 @@ export function ProductForm({
 
         <Card>
           <CardHeader title="Summary" description={`${variants.length} variant(s) · ${imageList.length} image(s)`} />
-          <div className="divide-y divide-[#efede5]">
+          <div className="divide-y divide-line-faint">
             {variants.map((variant) => (
               <div key={variant.key} className="flex items-center justify-between gap-3 px-5 py-3 text-xs">
                 <div className="min-w-0">
                   <p className="truncate font-medium text-ink">{variant.name || "Untitled variant"}</p>
-                  <p className="mt-0.5 font-mono text-[10px] text-muted">{variant.sku || "Auto SKU"}</p>
+                  <p className="mt-0.5 font-mono text-[11px] text-muted">{variant.sku || "Auto SKU"}</p>
                 </div>
                 <div className="text-right">
                   <p className="num font-medium">{Number(variant.price || 0).toFixed(2)}</p>
-                  <p className="mt-0.5 text-[10px] text-muted">
+                  <p className="mt-0.5 text-[12px] text-muted">
                     {variant.isDefault ? "Default" : variant.isActive ? "Active" : "Inactive"}
                   </p>
                 </div>
@@ -639,7 +640,7 @@ export function ProductForm({
         <Card>
           <CardBody className="space-y-3">
             {(localError || error) && (
-              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] leading-relaxed text-rose-700">
+              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] leading-relaxed text-rose-700">
                 {localError ?? error}
               </p>
             )}

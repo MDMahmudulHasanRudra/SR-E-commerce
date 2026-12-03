@@ -36,7 +36,7 @@ export default function OrderInvoicePage() {
       <div className="mx-auto max-w-3xl space-y-4">
         <Link
           href={`/orders/${order.data.id}`}
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted hover:text-ink"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-muted hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to order
         </Link>
@@ -107,7 +107,7 @@ export default function OrderInvoicePage() {
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
-            <p className="text-[10.5px] font-semibold uppercase tracking-[0.1em] text-muted">Billed To</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">Billed To</p>
             <p className="mt-1.5 text-sm font-medium text-ink">{data.customerName}</p>
             {data.customerEmail && <p className="text-xs text-muted">{data.customerEmail}</p>}
             {data.customerPhone && <p className="text-xs text-muted">{data.customerPhone}</p>}
@@ -144,7 +144,7 @@ export default function OrderInvoicePage() {
         <div className="mt-8 overflow-x-auto">
           <table className="w-full border-collapse text-left text-xs">
             <thead>
-              <tr className="border-b border-line text-[10px] uppercase tracking-[0.08em] text-muted">
+              <tr className="border-b border-line text-[11px] uppercase tracking-[0.08em] text-muted">
                 <th className="py-2.5 pr-4 font-semibold">Item</th>
                 <th className="py-2.5 px-3 text-right font-semibold">Qty</th>
                 <th className="py-2.5 px-3 text-right font-semibold">Unit price</th>
@@ -153,12 +153,12 @@ export default function OrderInvoicePage() {
                 <th className="py-2.5 pl-3 text-right font-semibold">Total</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#efede5]">
+            <tbody className="divide-y divide-line-faint">
               {data.items.map((item) => (
                 <tr key={item.id}>
                   <td className="py-3 pr-4">
                     <p className="font-medium text-ink">{item.productName}</p>
-                    <p className="font-mono text-[10px] text-muted">{item.sku}</p>
+                    <p className="font-mono text-[11px] text-muted">{item.sku}</p>
                   </td>
                   <td className="num py-3 px-3 text-right">{item.quantity}</td>
                   <td className="num py-3 px-3 text-right">{currency(item.unitPrice, data.currencyCode)}</td>
@@ -209,7 +209,7 @@ export default function OrderInvoicePage() {
         </div>
 
         {data.notes && (
-          <div className="mt-6 rounded-lg border border-line bg-[#faf9f5] p-3 text-[11px] text-muted">
+          <div className="mt-6 rounded-lg border border-line bg-surface-hover p-3 text-[12px] text-muted">
             <span className="font-medium text-ink-soft">Notes: </span>
             {data.notes}
           </div>

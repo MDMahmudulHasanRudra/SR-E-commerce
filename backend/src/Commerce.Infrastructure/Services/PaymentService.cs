@@ -1,5 +1,7 @@
+using System.Text;
 using Commerce.Domain;
 using Commerce.Domain.Common;
+using Commerce.Domain.Ledger;
 using Commerce.Domain.Orders;
 using Commerce.Domain.Payments;
 using Commerce.Domain.Purchasing;
@@ -21,6 +23,12 @@ public sealed record ExpenseInput(string Category, string Description, decimal A
     string Method, string? Reference);
 public sealed record ExpenseView(Guid Id, string Category, string Description, decimal Amount, DateTime PaidAtUtc,
     string Method, string? Reference);
+public sealed record ExpenseCategoryView(Guid Id, string Name, string? Code, bool IsActive, int SortOrder,
+    int ExpenseCount);
+public sealed record ExpenseCategoryInput(string Name, string? Code, bool IsActive, int SortOrder);
+public sealed record ExpenseSummaryBucket(string Period, decimal Total, int Count);
+public sealed record ExpenseSummary(decimal Total, int Count, IReadOnlyList<ExpenseSummaryBucket> ByPeriod,
+    IReadOnlyList<ExpenseSummaryBucket> ByCategory);
 public sealed record MethodTotal(string Method, decimal Amount);
 public sealed record DailyFinancePoint(string Date, decimal Revenue, decimal Expenses);
 public sealed record FinanceSummary(decimal Revenue, decimal Refunds, decimal Expenses, decimal NetRevenue,
@@ -86,6 +94,33 @@ public sealed class PaymentService
 
         return new PagedResult<PaymentView>(items, page, pageSize, total);
     }
+
+    public async Task<string> ExportCsvAsync(string? search, string? method, DateTime? from, DateTime? to,
+        CancellationToken ct = default)
+    {
+        var rows = new List<PaymentView>();
+        var page = 1;
+        while (rows.Count < 5000)
+        {
+            var chunk = await ListPaymentsAsync(search, method, from, to, page, 200, ct);
+            rows.AddRange(chunk.Items);
+            if (rows.Count >= chunk.TotalCount || chunk.Items.Count == 0) break;
+            page++;
+        }
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Reference,Order,Customer,Direction,Method,Amount,Currency,Status,PaidAtUtc");
+        foreach (var p in rows)
+            sb.AppendLine(string.Join(",", Csv(p.Reference ?? ""), Csv(p.OrderNumber ?? ""),
+                Csv(p.CustomerName ?? ""), p.Direction, Csv(p.Method), p.Amount.ToString("0.00"),
+                p.CurrencyCode, p.Status, p.PaidAtUtc.ToString("yyyy-MM-dd HH:mm:ss")));
+        return sb.ToString();
+    }
+
+    private static string Csv(string value) =>
+        value.Contains(',') || value.Contains('"') || value.Contains('\n')
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
 
     public async Task<PaymentView> RecordPaymentAsync(RecordPaymentInput input, CancellationToken ct = default)
     {
@@ -256,6 +291,107 @@ public sealed class PaymentService
             ?? throw new DomainException(DomainErrors.NotFound, "Expense not found.");
         _db.Expenses.Remove(expense);
         await _db.SaveChangesAsync(ct);
+    }
+
+    // ---- Configurable expense categories (spec §13) ----
+
+    public async Task<IReadOnlyList<ExpenseCategoryView>> ListExpenseCategoriesAsync(CancellationToken ct = default)
+    {
+        var categories = await _db.ExpenseCategories.AsNoTracking()
+            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name).ToListAsync(ct);
+        var counts = await _db.Expenses.AsNoTracking()
+            .GroupBy(e => e.Category)
+            .Select(g => new { Category = g.Key, Count = g.Count() })
+            .ToDictionaryAsync(g => g.Category, g => g.Count, ct);
+
+        return categories.Select(c => new ExpenseCategoryView(c.Id, c.Name, c.Code, c.IsActive,
+            c.SortOrder, counts.GetValueOrDefault(c.Name.ToLowerInvariant()))).ToList();
+    }
+
+    public async Task<ExpenseCategoryView> CreateExpenseCategoryAsync(ExpenseCategoryInput input,
+        CancellationToken ct = default)
+    {
+        var name = input.Name?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+            throw new DomainException(DomainErrors.Validation, "Category name is required.");
+        if (await _db.ExpenseCategories.AnyAsync(c => c.Name.ToLower() == name.ToLower(), ct))
+            throw new DomainException(DomainErrors.Conflict, $"A category named '{name}' already exists.");
+
+        var category = new ExpenseCategory
+        {
+            TenantId = _db.CurrentTenantId,
+            WorkspaceId = _db.CurrentWorkspaceId,
+            Name = name,
+            Code = input.Code?.Trim(),
+            IsActive = input.IsActive,
+            SortOrder = input.SortOrder
+        };
+        _db.ExpenseCategories.Add(category);
+        _audit.Record("expense_category.created", "ExpenseCategory", category.Id.ToString(), category.Name);
+        await _db.SaveChangesAsync(ct);
+        return new ExpenseCategoryView(category.Id, category.Name, category.Code, category.IsActive,
+            category.SortOrder, 0);
+    }
+
+    public async Task UpdateExpenseCategoryAsync(Guid id, ExpenseCategoryInput input,
+        CancellationToken ct = default)
+    {
+        var category = await _db.ExpenseCategories.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new DomainException(DomainErrors.NotFound, "Category not found.");
+        var name = input.Name?.Trim() ?? string.Empty;
+        if (name.Length == 0)
+            throw new DomainException(DomainErrors.Validation, "Category name is required.");
+        if (await _db.ExpenseCategories.AnyAsync(c =>
+                c.Id != id && c.Name.ToLower() == name.ToLower(), ct))
+            throw new DomainException(DomainErrors.Conflict, $"A category named '{name}' already exists.");
+
+        category.Name = name;
+        category.Code = input.Code?.Trim();
+        category.IsActive = input.IsActive;
+        category.SortOrder = input.SortOrder;
+        category.UpdatedAtUtc = DateTime.UtcNow;
+        await _db.SaveChangesAsync(ct);
+    }
+
+    public async Task DeleteExpenseCategoryAsync(Guid id, CancellationToken ct = default)
+    {
+        var category = await _db.ExpenseCategories.FirstOrDefaultAsync(c => c.Id == id, ct)
+            ?? throw new DomainException(DomainErrors.NotFound, "Category not found.");
+        _db.ExpenseCategories.Remove(category);
+        _audit.Record("expense_category.deleted", "ExpenseCategory", id.ToString(), category.Name);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Daily / monthly / yearly expense summaries (spec §13).</summary>
+    public async Task<ExpenseSummary> GetExpenseSummaryAsync(string period, DateTime? from,
+        DateTime? to, CancellationToken ct = default)
+    {
+        period = string.IsNullOrWhiteSpace(period) ? "day" : period.Trim().ToLowerInvariant();
+        if (period is not ("day" or "month" or "year"))
+            throw new DomainException(DomainErrors.Validation, "Period must be day, month or year.");
+
+        var toDate = DateTime.SpecifyKind((to ?? DateTime.UtcNow).Date, DateTimeKind.Utc);
+        var fromDate = DateTime.SpecifyKind((from ?? toDate.AddDays(-29)).Date, DateTimeKind.Utc);
+        var expenses = await _db.Expenses.AsNoTracking()
+            .Where(e => e.PaidAtUtc >= fromDate && e.PaidAtUtc < toDate.AddDays(1))
+            .ToListAsync(ct);
+
+        string Bucket(DateTime at) => period switch
+        {
+            "month" => at.ToString("yyyy-MM"),
+            "year" => at.ToString("yyyy"),
+            _ => at.ToString("yyyy-MM-dd")
+        };
+
+        var byPeriod = expenses.GroupBy(e => Bucket(e.PaidAtUtc))
+            .Select(g => new ExpenseSummaryBucket(g.Key, Money.Round(g.Sum(e => e.Amount)), g.Count()))
+            .OrderBy(b => b.Period).ToList();
+        var byCategory = expenses.GroupBy(e => e.Category)
+            .Select(g => new ExpenseSummaryBucket(g.Key, Money.Round(g.Sum(e => e.Amount)), g.Count()))
+            .OrderByDescending(b => b.Total).ToList();
+
+        return new ExpenseSummary(Money.Round(expenses.Sum(e => e.Amount)), expenses.Count,
+            byPeriod, byCategory);
     }
 
     public async Task<FinanceSummary> SummaryAsync(DateTime? from, DateTime? to, CancellationToken ct = default)

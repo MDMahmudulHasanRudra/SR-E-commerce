@@ -296,7 +296,6 @@ export default function OffersPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Sales"
         title="Offers & coupons"
         description="Offers change the effective price server-side. Coupons add an order-level discount after offers are applied."
       >
@@ -317,24 +316,24 @@ export default function OffersPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Live offers</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Live offers</p>
           <p className="num mt-1 text-xl font-semibold leading-none text-emerald-700">{number(live)}</p>
-          <p className="mt-1 text-[10px] text-muted">Currently inside their window</p>
+          <p className="mt-1 text-[12px] text-muted">Currently inside their window</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">All offers</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">All offers</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(total)}</p>
-          <p className="mt-1 text-[10px] text-muted">Including scheduled and inactive</p>
+          <p className="mt-1 text-[12px] text-muted">Including scheduled and inactive</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Coupons</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Coupons</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(coupons)}</p>
-          <p className="mt-1 text-[10px] text-muted">Order-level codes</p>
+          <p className="mt-1 text-[12px] text-muted">Order-level codes</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Redemptions</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Redemptions</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(redemptions)}</p>
-          <p className="mt-1 text-[10px] text-muted">Across all coupons</p>
+          <p className="mt-1 text-[12px] text-muted">Across all coupons</p>
         </Card>
       </div>
 
@@ -387,7 +386,7 @@ export default function OffersPage() {
                 </Field>
               </div>
               {quoteError && (
-                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11.5px] text-rose-700">
+                <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
                   {quoteError}
                 </p>
               )}
@@ -396,7 +395,7 @@ export default function OffersPage() {
               </Button>
             </div>
 
-            <div className="rounded-xl border border-line bg-[#faf9f5] p-4">
+            <div className="rounded-xl border border-line bg-surface-hover p-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.1em] text-muted">
                 Effective price breakdown
               </p>
@@ -405,7 +404,7 @@ export default function OffersPage() {
                   Run a quote to inspect how live product/category offers and coupon codes combine on the server.
                 </p>
               ) : (
-                <div className="mt-3 divide-y divide-[#efede5]">
+                <div className="mt-3 divide-y divide-line-faint">
                   <InfoRow
                     label="List unit price"
                     value={currency(quoteResult.quote.listPrice, quoteResult.quote.currencyCode)}
@@ -437,7 +436,7 @@ export default function OffersPage() {
                     <InfoRow
                       label={`Coupon (${quoteResult.coupon.code})`}
                       value={
-                        <span className="text-violet-700">
+                        <span className="text-sky-700">
                           −{currency(quoteResult.coupon.discountAmount, quoteResult.quote.currencyCode)}
                         </span>
                       }
@@ -492,19 +491,19 @@ export default function OffersPage() {
                   <TR key={offer.id}>
                     <TD>
                       <p className="text-[12.5px] font-medium text-ink">{offer.name}</p>
-                      <p className="mt-0.5 text-[10px] text-muted">{offer.isActive ? "Enabled" : "Disabled by admin"}</p>
+                      <p className="mt-0.5 text-[12px] text-muted">{offer.isActive ? "Enabled" : "Disabled by admin"}</p>
                     </TD>
                     <TD>
                       <Badge tone="brand">
                         {offer.type === "Percentage" ? percent(offer.value, 0) : currency(offer.value)}
                       </Badge>
                     </TD>
-                    <TD className="text-[11.5px] text-ink-soft">
+                    <TD className="text-[12px] text-ink-soft">
                       {offer.appliesToAllProducts
                         ? "All products"
                         : offer.productName ?? offer.categoryName ?? "Specific products"}
                     </TD>
-                    <TD className="whitespace-nowrap text-[10.5px] text-muted">
+                    <TD className="whitespace-nowrap text-[12px] text-muted">
                       {date(offer.startsAtUtc)} → {date(offer.endsAtUtc)}
                     </TD>
                     <TD align="right" className="num text-[12px]">
@@ -524,7 +523,7 @@ export default function OffersPage() {
                           type="button"
                           aria-label="Delete offer"
                           onClick={() => setDeleting({ kind: "offer", id: offer.id, name: offer.name })}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                         >
                           <Icon name="trash" size={14} />
                         </button>
@@ -563,7 +562,7 @@ export default function OffersPage() {
               {(data?.coupons ?? []).map((coupon) => (
                 <TR key={coupon.id}>
                   <TD>
-                    <span className="rounded-md border border-line bg-[#faf9f5] px-2 py-1 font-mono text-[11px] font-medium text-ink">
+                    <span className="rounded-md border border-line bg-surface-hover px-2 py-1 font-mono text-[11px] font-medium text-ink">
                       {coupon.code}
                     </span>
                   </TD>
@@ -579,7 +578,7 @@ export default function OffersPage() {
                     {coupon.redemptionCount}
                     {coupon.maxRedemptions ? <span className="text-muted"> / {coupon.maxRedemptions}</span> : null}
                   </TD>
-                  <TD className="whitespace-nowrap text-[10.5px] text-muted">
+                  <TD className="whitespace-nowrap text-[12px] text-muted">
                     {date(coupon.startsAtUtc)} → {date(coupon.endsAtUtc)}
                   </TD>
                   <TD>
@@ -596,7 +595,7 @@ export default function OffersPage() {
                         type="button"
                         aria-label="Delete coupon"
                         onClick={() => setDeleting({ kind: "coupon", id: coupon.id, name: coupon.code })}
-                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                        className="flex h-8 w-8 items-center justify-center rounded-lg text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Icon name="trash" size={14} />
                       </button>
@@ -616,16 +615,16 @@ export default function OffersPage() {
         />
         <div className="grid gap-3 p-4 sm:grid-cols-3">
           {[
-            { step: "1", title: "List price", body: "Variant list price is read from the catalog." },
+            { step: "1", title: "List price", body: "List price comes from the catalog." },
             { step: "2", title: "Offer", body: "Live offers are applied server-side; the best discount wins." },
             { step: "3", title: "Coupon", body: "A valid coupon discount is applied to the order subtotal." },
           ].map((item) => (
-            <div key={item.step} className="rounded-xl border border-line bg-[#faf9f5] p-3.5">
-              <span className="num flex h-5 w-5 items-center justify-center rounded-md bg-brand-soft text-[10px] font-semibold text-brand">
+            <div key={item.step} className="rounded-xl bg-surface-hover p-3.5">
+              <span className="num flex h-5 w-5 items-center justify-center rounded-md bg-brand-soft text-[12px] font-semibold text-brand">
                 {item.step}
               </span>
               <p className="mt-2 text-[12px] font-medium text-ink">{item.title}</p>
-              <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{item.body}</p>
+              <p className="mt-0.5 text-[12px] leading-relaxed text-muted">{item.body}</p>
             </div>
           ))}
         </div>
@@ -871,7 +870,7 @@ export default function OffersPage() {
         loading={deleteBusy}
       />
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Effective prices are always computed by the server. The dashboard never submits a client-calculated total.
       </div>

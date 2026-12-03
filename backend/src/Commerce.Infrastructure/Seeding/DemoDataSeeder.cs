@@ -2,6 +2,7 @@ using Commerce.Domain;
 using Commerce.Domain.Catalog;
 using Commerce.Domain.Customers;
 using Commerce.Domain.Inventory;
+using Commerce.Domain.Ledger;
 using Commerce.Domain.Orders;
 using Commerce.Domain.Payments;
 using Commerce.Domain.Pricing;
@@ -300,6 +301,24 @@ public sealed class DemoDataSeeder
                 PaidAtUtc = order.PlacedAtUtc.AddHours(2)
             });
         }
+
+        var seedCategories = new[] { "Rent", "Salary", "Salary advance", "Bonus", "Electricity", "Internet", "Transport", "Other" };
+        for (var i = 0; i < seedCategories.Length; i++)
+            db.Add(new ExpenseCategory
+            {
+                TenantId = tenantId, WorkspaceId = workspaceId,
+                Name = seedCategories[i], IsActive = true, SortOrder = i
+            });
+
+        // Profit & loss starts owner-only; admins grant it per role here (spec §14).
+        foreach (var role in new[] { UserRole.Manager, UserRole.Staff, UserRole.Viewer })
+            db.Add(new RolePermission
+            {
+                TenantId = tenantId, WorkspaceId = workspaceId,
+                Role = role, Module = "Profit & loss",
+                CanView = false, CanAdd = false, CanEdit = false,
+                CanApprove = false, CanExport = false, CanDelete = false
+            });
 
         db.AddRange(
             new Expense

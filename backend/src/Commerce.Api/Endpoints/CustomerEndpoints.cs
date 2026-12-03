@@ -1,3 +1,4 @@
+using System.Text;
 using Commerce.Infrastructure.Services;
 
 namespace Commerce.Api.Endpoints;
@@ -17,6 +18,17 @@ public static class CustomerEndpoints
 
         customers.MapGet("/duplicates", async (string? email, string? phone, CustomerService service, CancellationToken ct) =>
             Results.Ok(await service.FindDuplicatesAsync(email, phone, ct))).RequireAuthorization("Member");
+
+        customers.MapGet("/export", async (string? search, string? tag, bool? isBusiness,
+            CustomerService service, CancellationToken ct) =>
+        {
+            var csv = await service.ExportCsvAsync(search, tag, isBusiness, ct);
+            return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8",
+                $"customers-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }).RequireAuthorization("Member");
+
+        customers.MapPost("/bulk", async (BulkCustomerAction action, CustomerService service, CancellationToken ct) =>
+            Results.Ok(await service.BulkAsync(action, ct))).RequireAuthorization("Manager");
 
         customers.MapGet("/{id:guid}", async (Guid id, CustomerService service, CancellationToken ct) =>
             Results.Ok(await service.GetAsync(id, ct))).RequireAuthorization("Member");

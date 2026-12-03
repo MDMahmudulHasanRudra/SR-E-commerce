@@ -32,5 +32,6 @@ public class StockMovement : WorkspaceEntity
     public int BalanceAfter { get; set; }
     public string? Reference { get; set; }
     public string? Note { get; set; }
+    public Guid? BatchId { get; set; }
     public Guid? CreatedByUserId { get; set; }
 }

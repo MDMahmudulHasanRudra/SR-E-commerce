@@ -100,7 +100,7 @@ export default function CustomerDetailPage() {
       <div className="space-y-4">
         <Link
           href="/customers"
-          className="inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to customers
         </Link>
@@ -232,12 +232,11 @@ export default function CustomerDetailPage() {
       <div>
         <Link
           href="/customers"
-          className="mb-3 inline-flex items-center gap-1 text-[11px] font-medium text-muted transition-colors hover:text-ink"
+          className="mb-3 inline-flex items-center gap-1 text-[12px] font-medium text-muted transition-colors hover:text-ink"
         >
           <Icon name="chevronLeft" size={13} /> Back to customers
         </Link>
         <PageHeader
-          eyebrow="Customer"
           title={
             <span className="flex items-center gap-2.5">
               <Avatar name={data.displayName} size={34} />
@@ -273,28 +272,28 @@ export default function CustomerDetailPage() {
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Orders</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Orders</p>
           <p className="num mt-1 text-xl font-semibold leading-none">{number(data.orderCount)}</p>
-          <p className="mt-1 text-[10px] text-muted">Lifetime orders</p>
+          <p className="mt-1 text-[12px] text-muted">Lifetime orders</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Total spent</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Total spent</p>
           <p className="num mt-1 text-xl font-semibold leading-none text-emerald-700">{currency(data.totalSpent)}</p>
-          <p className="mt-1 text-[10px] text-muted">Across all orders</p>
+          <p className="mt-1 text-[12px] text-muted">Across all orders</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Average order</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Average order</p>
           <p className="num mt-1 text-xl font-semibold leading-none">
             {currency(data.orderCount > 0 ? data.totalSpent / data.orderCount : 0)}
           </p>
-          <p className="mt-1 text-[10px] text-muted">Per order</p>
+          <p className="mt-1 text-[12px] text-muted">Per order</p>
         </Card>
         <Card className="px-4 py-3.5">
-          <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Last order</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Last order</p>
           <p className="mt-1 text-[15px] font-semibold leading-tight">
             {data.lastOrderAtUtc ? relative(data.lastOrderAtUtc) : "Never"}
           </p>
-          <p className="mt-1 text-[10px] text-muted">
+          <p className="mt-1 text-[12px] text-muted">
             {data.lastOrderAtUtc ? dateTime(data.lastOrderAtUtc) : "No orders placed yet"}
           </p>
         </Card>
@@ -319,13 +318,13 @@ export default function CustomerDetailPage() {
               <CardBody className="space-y-5">
                 <div className="grid gap-5 sm:grid-cols-2">
                   <div className="space-y-0.5">
-                    <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">Contact</p>
+                    <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">Contact</p>
                     <InfoRow label="Email" value={data.email ?? "—"} />
                     <InfoRow label="Phone" value={data.phone ?? "—"} />
                     <InfoRow label="Company" value={data.companyName ?? "—"} />
                   </div>
                   <div className="space-y-0.5">
-                    <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">Account</p>
+                    <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">Account</p>
                     <InfoRow label="Type" value={data.isBusiness ? "Business" : "Individual"} />
                     <InfoRow
                       label="Tags"
@@ -347,7 +346,7 @@ export default function CustomerDetailPage() {
                   </div>
                 </div>
                 <div className="border-t border-line pt-4">
-                  <p className="text-[10.5px] font-medium uppercase tracking-[0.1em] text-muted">Notes</p>
+                  <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">Notes</p>
                   <p className="mt-1.5 text-[12px] leading-relaxed text-ink-soft">
                     {data.notes || "No notes recorded for this customer."}
                   </p>
@@ -379,16 +378,16 @@ export default function CustomerDetailPage() {
                   <tbody>
                     {data.recentOrders.map((order) => (
                       <TR key={order.id} onClick={() => router.push(`/orders/${order.id}`)}>
-                        <TD className="font-mono text-[11.5px] font-medium">{order.orderNumber}</TD>
+                        <TD className="font-mono text-[12px] font-medium">{order.orderNumber}</TD>
                         <TD>
                           <StatusBadge status={order.status} />
                         </TD>
-                        <TD className="text-[11px] text-muted">{dateTime(order.placedAtUtc)}</TD>
+                        <TD className="text-[12px] text-muted">{dateTime(order.placedAtUtc)}</TD>
                         <TD align="right" className="num text-[12.5px] font-medium">
                           {currency(order.grandTotal, order.currencyCode)}
                         </TD>
                         <TD align="right">
-                          <Icon name="chevronRight" size={15} className="ml-auto text-[#b6b9ae]" />
+                          <Icon name="chevronRight" size={15} className="ml-auto text-muted" />
                         </TD>
                       </TR>
                     ))}
@@ -400,7 +399,7 @@ export default function CustomerDetailPage() {
             {tab === "addresses" && (
               <div>
                 <div className="flex items-center justify-between border-b border-line px-5 py-3">
-                  <p className="text-[11px] text-muted">{data.addresses.length} saved address(es)</p>
+                  <p className="text-[12px] text-muted">{data.addresses.length} saved address(es)</p>
                   <Button variant="secondary" size="sm" icon="plus" onClick={() => setAddressOpen(true)}>
                     Add address
                   </Button>
@@ -410,7 +409,7 @@ export default function CustomerDetailPage() {
                 ) : (
                   <div className="grid gap-3 p-4 sm:grid-cols-2">
                     {data.addresses.map((address) => (
-                      <div key={address.id} className="rounded-xl border border-line bg-[#faf9f5] p-4">
+                      <div key={address.id} className="rounded-xl border border-line bg-surface-hover p-4">
                         <div className="flex items-center justify-between gap-2">
                           <Badge tone={address.type.toLowerCase() === "billing" ? "violet" : "blue"}>
                             {address.type}
@@ -421,13 +420,13 @@ export default function CustomerDetailPage() {
                               type="button"
                               aria-label="Remove address"
                               onClick={() => setAddressToDelete(address.id)}
-                              className="flex h-6 w-6 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-600"
+                              className="flex h-6 w-6 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
                             >
                               <Icon name="trash" size={13} />
                             </button>
                           </div>
                         </div>
-                        <address className="mt-2.5 not-italic text-[11.5px] leading-relaxed text-ink-soft">
+                        <address className="mt-2.5 not-italic text-[12px] leading-relaxed text-ink-soft">
                           <span className="block">{address.line1}</span>
                           {address.line2 && <span className="block">{address.line2}</span>}
                           <span className="block">
@@ -462,9 +461,9 @@ export default function CustomerDetailPage() {
                 </>
               ) : (
                 <>
-                  <p className="text-[11.5px] leading-relaxed text-muted">
-                    Linking is optional. It lets the integration API resolve this customer from the host platform&apos;s
-                    identifier without duplicating records.
+                  <p className="text-[12px] leading-relaxed text-muted">
+                    Linking is optional. It lets the integration API resolve this customer from its host-platform
+                    identifier, so no duplicate record is created.
                   </p>
                   <Button variant="secondary" size="sm" icon="plug" onClick={() => setLinkOpen(true)}>
                     Link external record
@@ -476,15 +475,15 @@ export default function CustomerDetailPage() {
 
           <Card>
             <CardHeader title="Addresses" action={<Badge tone="zinc">{data.addresses.length}</Badge>} />
-            <div className="divide-y divide-[#efede5]">
-              {data.addresses.length === 0 && <p className="px-5 py-6 text-[11.5px] text-muted">No addresses on file.</p>}
+            <div className="divide-y divide-line-faint">
+              {data.addresses.length === 0 && <p className="px-5 py-6 text-[12px] text-muted">No addresses on file.</p>}
               {data.addresses.slice(0, 3).map((address) => (
                 <div key={address.id} className="px-5 py-3">
-                  <p className="text-[10px] font-medium uppercase tracking-[0.08em] text-muted">
+                  <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
                     {address.type}
                     {address.isDefault ? " · default" : ""}
                   </p>
-                  <p className="mt-1 text-[11.5px] leading-relaxed text-ink-soft">
+                  <p className="mt-1 text-[12px] leading-relaxed text-ink-soft">
                     {address.line1}, {[address.city, address.state].filter(Boolean).join(", ")} {address.postalCode}
                   </p>
                 </div>
@@ -499,7 +498,7 @@ export default function CustomerDetailPage() {
 
           <Card>
             <CardHeader title="Workspace safety" />
-            <CardBody className="space-y-2 text-[11px] leading-relaxed text-muted">
+            <CardBody className="space-y-2 text-[12px] leading-relaxed text-muted">
               <p className="flex items-start gap-2">
                 <Icon name="shield" size={13} className="mt-0.5 shrink-0 text-brand" />
                 This customer is only visible to members of the active workspace. Tenant IDs are resolved server-side.
@@ -685,7 +684,7 @@ export default function CustomerDetailPage() {
         }}
       />
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         Linked external identifiers are never trusted as authentication; they only map records inside this workspace.
       </div>

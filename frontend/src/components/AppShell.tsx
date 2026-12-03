@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "./AuthProvider";
 import { CommandPalette } from "./CommandPalette";
+import { NotificationBell } from "./NotificationBell";
 import { Icon, type IconName } from "./icons";
 import { Avatar, Button, Kbd, Spinner, cn } from "./ui";
 import { api } from "@/lib/api";
@@ -29,6 +30,7 @@ const navigation: NavGroup[] = [
     label: "Sales",
     items: [
       { href: "/orders", label: "Orders", icon: "orders" },
+      { href: "/memos", label: "Memos", icon: "receipt" },
       { href: "/customers", label: "Customers", icon: "users" },
       { href: "/offers", label: "Offers", icon: "tag" },
     ],
@@ -37,6 +39,8 @@ const navigation: NavGroup[] = [
     label: "Operations",
     items: [
       { href: "/purchasing", label: "Purchasing", icon: "truck" },
+      { href: "/ledger", label: "Ledger", icon: "layers" },
+      { href: "/employees", label: "Employees", icon: "users" },
       { href: "/finance", label: "Finance", icon: "wallet" },
       { href: "/reports", label: "Reports", icon: "chart" },
     ],
@@ -57,9 +61,12 @@ const titles: Record<string, string> = {
   "/brands": "Brands",
   "/inventory": "Inventory",
   "/orders": "Orders",
+  "/memos": "Memos",
   "/customers": "Customers",
   "/offers": "Offers",
   "/purchasing": "Purchasing",
+  "/ledger": "Ledger",
+  "/employees": "Employees",
   "/finance": "Finance",
   "/reports": "Reports",
   "/settings": "Settings",
@@ -74,10 +81,12 @@ function sectionFor(pathname: string): string {
     pathname.startsWith("/inventory")
   )
     return "Catalog";
-  if (pathname.startsWith("/orders") || pathname.startsWith("/customers") || pathname.startsWith("/offers"))
+  if (pathname.startsWith("/orders") || pathname.startsWith("/memos") || pathname.startsWith("/customers") || pathname.startsWith("/offers"))
     return "Sales";
   if (
     pathname.startsWith("/purchasing") ||
+    pathname.startsWith("/ledger") ||
+    pathname.startsWith("/employees") ||
     pathname.startsWith("/finance") ||
     pathname.startsWith("/reports")
   )
@@ -120,6 +129,11 @@ export function AppShell({ children }: { children: ReactNode }) {
         event.preventDefault();
         setPaletteOpen((prev) => !prev);
       }
+      if (event.key === "Escape") {
+        setMobileOpen(false);
+        setCreateOpen(false);
+        setWorkspaceOpen(false);
+      }
     };
     const onClick = (event: MouseEvent) => {
       if (createRef.current && !createRef.current.contains(event.target as Node)) setCreateOpen(false);
@@ -148,13 +162,13 @@ export function AppShell({ children }: { children: ReactNode }) {
   const brandHeading = config.brandTitle.trim() || session.user.companyName;
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-sidebar text-[#e9ebe2]">
+    <div className="flex h-full flex-col bg-sidebar text-sidebar-fg">
       <div className="relative px-4 pb-4 pt-5" ref={workspaceRef}>
         {isEmbedded && backUrl && (
           <a
             href={backUrl}
             target="_top"
-            className="mb-3 flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1.5 text-[11px] font-medium text-[#e9ebe2] transition-colors hover:bg-white/[0.12]"
+            className="mb-3 flex items-center gap-2 rounded-lg border border-sidebar-line bg-sidebar-hover px-2.5 py-1.5 text-[12px] font-medium text-sidebar-fg transition-colors hover:bg-white/[0.12]"
           >
             <Icon name="chevronLeft" size={13} className="text-lime" />
             <span className="truncate">Back to {hostName}</span>
@@ -163,30 +177,30 @@ export function AppShell({ children }: { children: ReactNode }) {
         <button
           type="button"
           onClick={() => setWorkspaceOpen((value) => !value)}
-          className="flex w-full items-center gap-3 rounded-xl px-1.5 py-1.5 text-left transition-colors hover:bg-white/[0.04]"
+          className="flex w-full items-center gap-3 rounded-xl px-1.5 py-1.5 text-left transition-colors hover:bg-sidebar-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime/50"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-lime text-[#171914]">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-lime text-lime-ink">
             <Icon name="logo" size={19} />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[13px] font-semibold leading-tight text-white">
               {brandHeading}
             </span>
-            <span className="mt-0.5 flex items-center gap-1 text-[10.5px] text-[#9ea395]">
+            <span className="mt-0.5 flex items-center gap-1 text-[12px] text-sidebar-muted">
               <span className="h-1 w-1 rounded-full bg-lime" />
               <span className="truncate">{session.user.workspaceName}</span>
             </span>
           </span>
-          <Icon name="chevronDown" size={14} className="shrink-0 text-[#8d9284]" />
+          <Icon name="chevronDown" size={14} className="shrink-0 text-sidebar-icon" />
         </button>
 
         {workspaceOpen && (
-          <div className="absolute left-4 right-4 top-[64px] z-40 overflow-hidden rounded-xl border border-white/10 bg-[#1c2117] p-1.5 shadow-2xl">
-            <p className="px-2 pb-1.5 pt-1 text-[10px] font-medium uppercase tracking-[0.12em] text-[#8d9284]">
+          <div className="absolute left-4 right-4 top-[64px] z-40 overflow-hidden rounded-xl border border-sidebar-line bg-sidebar-soft p-1.5 shadow-2xl">
+            <p className="px-2 pb-1.5 pt-1 text-[11px] font-medium uppercase tracking-[0.12em] text-sidebar-group">
               Workspaces
             </p>
             {workspaceBusy && (
-              <div className="flex items-center gap-2 px-2 py-3 text-xs text-[#aeb2a4]">
+              <div className="flex items-center gap-2 px-2 py-3 text-xs text-sidebar-muted">
                 <Spinner size={13} /> Switching workspace…
               </div>
             )}
@@ -211,13 +225,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-xs transition-colors",
                       wsId === session.user.workspaceId
-                        ? "bg-white/[0.06] text-white"
-                        : "text-[#c7cabf] hover:bg-white/[0.06] hover:text-white",
+                        ? "bg-sidebar-hover text-white"
+                        : "text-sidebar-fg/80 hover:bg-sidebar-hover hover:text-white",
                     )}
                   >
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{workspace.name}</span>
-                      <span className="block truncate text-[10px] text-[#8d9284]">
+                      <span className="block truncate text-[12px] text-sidebar-muted">
                         {wsCompany} · {workspace.currencyCode}
                       </span>
                     </span>
@@ -226,7 +240,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 );
               })}
             {!workspaceBusy && workspaces?.length === 0 && (
-              <p className="px-2 py-2 text-[11px] text-[#8d9284]">No workspaces available.</p>
+              <p className="px-2 py-2 text-[12px] text-sidebar-muted">No workspaces available.</p>
             )}
           </div>
         )}
@@ -236,7 +250,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {navigation.map((group, groupIndex) => (
           <div key={group.label ?? `group-${groupIndex}`} className={groupIndex === 0 ? "" : "mt-5"}>
             {group.label && (
-              <p className="mb-1.5 px-2.5 text-[9.5px] font-semibold uppercase tracking-[0.15em] text-[#767c6d]">
+              <p className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-[0.15em] text-sidebar-group">
                 {group.label}
               </p>
             )}
@@ -247,21 +261,22 @@ export function AppShell({ children }: { children: ReactNode }) {
                   <li key={item.href}>
                     <Link
                       href={item.href}
+                      aria-current={active ? "page" : undefined}
                       className={cn(
-                        "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-colors",
+                        "group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[12.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime/50 focus-visible:ring-inset",
                         active
-                          ? "bg-[#252b1f] text-white"
-                          : "text-[#aeb2a4] hover:bg-white/[0.045] hover:text-white",
+                          ? "bg-sidebar-active text-white shadow-[inset_2px_0_0_var(--lime)]"
+                          : "text-sidebar-muted hover:bg-sidebar-hover hover:text-white",
                       )}
                     >
                       <Icon
                         name={item.icon}
                         size={16}
-                        className={cn("shrink-0", active ? "text-lime" : "text-[#878d7d] group-hover:text-[#c6cabc]")}
+                        className={cn("shrink-0", active ? "text-lime" : "text-sidebar-icon group-hover:text-sidebar-fg")}
                       />
                       <span className="truncate">{item.label}</span>
                       {item.href === "/integration" && (
-                        <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[#5e6555]" />
+                        <span className="ml-auto h-1.5 w-1.5 rounded-full bg-sidebar-icon" />
                       )}
                     </Link>
                   </li>
@@ -272,24 +287,24 @@ export function AppShell({ children }: { children: ReactNode }) {
         ))}
       </nav>
 
-      <div className="border-t border-white/[0.07] p-3">
-        <div className="mb-2 flex items-center gap-2 rounded-lg bg-white/[0.035] px-2.5 py-2">
+      <div className="border-t border-sidebar-line p-3">
+        <div className="mb-2 flex items-center gap-2 rounded-lg bg-sidebar-hover px-2.5 py-2">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-          <span className="text-[10.5px] text-[#a4a899]">API contract v1</span>
-          <span className="ml-auto text-[9.5px] uppercase tracking-wider text-[#767c6d]">Isolated</span>
+          <span className="text-[12px] text-sidebar-muted">API contract v1</span>
+          <span className="ml-auto text-[11px] uppercase tracking-wider text-sidebar-group">Isolated</span>
         </div>
         <div className="flex items-center gap-2.5 rounded-xl px-1.5 py-1.5">
-          <Avatar name={session.user.fullName} size={30} className="bg-[#2c3325] text-[#dfe3d5]" />
+          <Avatar name={session.user.fullName} size={30} className="border-sidebar-line bg-sidebar-soft text-sidebar-fg" />
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11.5px] font-medium text-white">{session.user.fullName}</p>
-            <p className="truncate text-[10px] text-[#8d9284]">{session.user.role}</p>
+            <p className="truncate text-[12px] font-medium text-white">{session.user.fullName}</p>
+            <p className="truncate text-[12px] text-sidebar-muted">{session.user.role}</p>
           </div>
           <button
             type="button"
             aria-label="Sign out"
             title="Sign out"
             onClick={() => void signOut()}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-[#8d9284] transition-colors hover:bg-white/[0.07] hover:text-white"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-sidebar-muted transition-colors hover:bg-sidebar-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-lime/50"
           >
             <Icon name="logout" size={15} />
           </button>
@@ -300,11 +315,22 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[80] focus:rounded-lg focus:border focus:border-line focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-ink focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-[248px] lg:block">{sidebar}</aside>
 
       {mobileOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-[#0e100c]/50 backdrop-blur-[2px]" onClick={() => setMobileOpen(false)} />
+          <button
+            type="button"
+            aria-label="Close navigation"
+            className="absolute inset-0 bg-ink/50 backdrop-blur-[2px]"
+            onClick={() => setMobileOpen(false)}
+          />
           <div className="animate-slide-in absolute inset-y-0 left-0 w-[270px] shadow-2xl">{sidebar}</div>
         </div>
       )}
@@ -316,17 +342,17 @@ export function AppShell({ children }: { children: ReactNode }) {
               type="button"
               aria-label="Open navigation"
               onClick={() => setMobileOpen(true)}
-              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft lg:hidden"
+              className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface text-ink-soft transition-colors hover:bg-surface-sunken lg:hidden"
             >
               <Icon name="menu" size={17} />
             </button>
 
             <div className="hidden min-w-0 items-center gap-2 text-[12px] sm:flex">
               <span className="text-muted">{section}</span>
-              <Icon name="chevronRight" size={12} className="text-[#b3b6aa]" />
+              <Icon name="chevronRight" size={12} className="text-line-strong" />
               <span className="truncate font-medium text-ink">{pageTitle}</span>
               {isEmbedded && (
-                <span className="ml-1 rounded-full border border-[#cfe2d6] bg-brand-soft px-2 py-0.5 text-[10px] font-medium text-brand">
+                <span className="ml-1 rounded-full border border-brand/20 bg-brand-soft px-2 py-0.5 text-[12px] font-medium text-brand">
                   Integrated
                 </span>
               )}
@@ -335,12 +361,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="relative ml-auto hidden h-9 w-full max-w-[290px] items-center rounded-lg border border-line bg-surface pl-9 pr-14 text-left text-xs text-[#a6a99e] transition-colors hover:border-line-strong md:flex"
+              className="relative ml-auto hidden h-9 w-full max-w-[290px] items-center rounded-lg border border-line bg-surface pl-9 pr-14 text-left text-xs text-muted transition-colors hover:border-line-strong md:flex"
             >
               <Icon
                 name="search"
                 size={15}
-                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#95998e]"
+                className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted"
               />
               <span className="truncate">Search products, orders, customers…</span>
               <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
@@ -353,7 +379,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <a
                   href={backUrl}
                   target="_top"
-                  className="hidden items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[11px] font-medium text-ink-soft transition-colors hover:bg-[#f3f1ea] sm:inline-flex"
+                  className="hidden items-center gap-1 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-[12px] font-medium text-ink-soft transition-colors hover:bg-surface-sunken sm:inline-flex"
                 >
                   <Icon name="chevronLeft" size={13} /> Back to {hostName}
                 </a>
@@ -362,11 +388,13 @@ export function AppShell({ children }: { children: ReactNode }) {
                 href="/inventory?lowStock=1"
                 aria-label="Inventory alerts"
                 title="Inventory alerts"
-                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-[#ecebe4] hover:text-ink"
+                className="relative flex h-9 w-9 items-center justify-center rounded-lg text-muted transition-colors hover:bg-surface-sunken hover:text-ink"
               >
                 <Icon name="alert" size={17} />
                 <span className="absolute right-2 top-2 h-1.5 w-1.5 rounded-full bg-amber-500 ring-2 ring-canvas" />
               </Link>
+
+              <NotificationBell />
 
               <div className="relative" ref={createRef}>
                 <Button
@@ -391,7 +419,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                       <Link
                         key={item.href}
                         href={item.href}
-                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-ink-soft transition-colors hover:bg-[#f3f1ea]"
+                        className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-ink-soft transition-colors hover:bg-surface-sunken"
                       >
                         <Icon name={item.icon} size={14} className="text-muted" />
                         {item.label}
@@ -404,10 +432,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               <Link
                 href="/settings"
                 aria-label="Account settings"
-                className="ml-1 flex items-center gap-2 rounded-full border border-line bg-surface p-0.5 pr-2 transition-colors hover:bg-[#f3f1ea]"
+                className="ml-1 flex items-center gap-2 rounded-full border border-line bg-surface p-0.5 pr-2 transition-colors hover:bg-surface-sunken"
               >
                 <Avatar name={session.user.fullName} size={28} />
-                <span className="hidden text-[11px] font-medium text-ink-soft sm:block">
+                <span className="hidden text-[12px] font-medium text-ink-soft sm:block">
                   {session.user.fullName.split(" ")[0]}
                 </span>
               </Link>
@@ -415,11 +443,11 @@ export function AppShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:p-0">
+        <main id="main" tabIndex={-1} className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8 print:p-0">
           {children}
         </main>
 
-        <footer className="no-print mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 pb-6 text-[10.5px] text-[#989c90] sm:px-6 lg:px-8">
+        <footer className="no-print mx-auto flex w-full max-w-[1500px] flex-wrap items-center justify-between gap-2 px-4 pb-6 text-[12px] text-muted sm:px-6 lg:px-8">
           <span>
             {session.user.companyName} · {session.user.workspaceName}
           </span>

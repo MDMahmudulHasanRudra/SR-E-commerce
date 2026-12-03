@@ -1,13 +1,18 @@
 using Commerce.Domain.Catalog;
 using Commerce.Domain.Common;
 using Commerce.Domain.Customers;
+using Commerce.Domain.Hr;
 using Commerce.Domain.Identity;
 using Commerce.Domain.Integrations;
 using Commerce.Domain.Inventory;
+using Commerce.Domain.Ledger;
+using Commerce.Domain.Media;
+using Commerce.Domain.Notifications;
 using Commerce.Domain.Orders;
 using Commerce.Domain.Payments;
 using Commerce.Domain.Pricing;
 using Commerce.Domain.Purchasing;
+using Commerce.Domain.Sales;
 using Commerce.Infrastructure.Abstractions;
 using Microsoft.EntityFrameworkCore;
 
@@ -47,6 +52,7 @@ public class CommerceDbContext : DbContext
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<Coupon> Coupons => Set<Coupon>();
     public DbSet<PriceChange> PriceChanges => Set<PriceChange>();
+    public DbSet<PriceListEntry> PriceListEntries => Set<PriceListEntry>();
 
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
@@ -71,6 +77,27 @@ public class CommerceDbContext : DbContext
     public DbSet<DeliveryLog> DeliveryLogs => Set<DeliveryLog>();
     public DbSet<HostIdentityLink> HostIdentityLinks => Set<HostIdentityLink>();
     public DbSet<HostLaunchCode> HostLaunchCodes => Set<HostLaunchCode>();
+
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<AccountHead> AccountHeads => Set<AccountHead>();
+    public DbSet<ApprovalRequest> ApprovalRequests => Set<ApprovalRequest>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
+    public DbSet<ShipmentCost> ShipmentCosts => Set<ShipmentCost>();
+    public DbSet<ShipmentItem> ShipmentItems => Set<ShipmentItem>();
+    public DbSet<Batch> Batches => Set<Batch>();
+    public DbSet<ExpenseCategory> ExpenseCategories => Set<ExpenseCategory>();
+    public DbSet<CapitalEntry> CapitalEntries => Set<CapitalEntry>();
+    public DbSet<FundTransfer> FundTransfers => Set<FundTransfer>();
+    public DbSet<StockReconciliation> StockReconciliations => Set<StockReconciliation>();
+    public DbSet<StockReconciliationLine> StockReconciliationLines => Set<StockReconciliationLine>();
+    public DbSet<SalesMemo> SalesMemos => Set<SalesMemo>();
+    public DbSet<SalesMemoItem> SalesMemoItems => Set<SalesMemoItem>();
+    public DbSet<Employee> Employees => Set<Employee>();
+    public DbSet<SalaryPayment> SalaryPayments => Set<SalaryPayment>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -102,6 +129,8 @@ public class CommerceDbContext : DbContext
         b.Entity<Coupon>().HasQueryFilter(e =>
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
         b.Entity<PriceChange>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<PriceListEntry>().HasQueryFilter(e =>
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
         b.Entity<Order>().HasQueryFilter(e =>
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
@@ -151,6 +180,40 @@ public class CommerceDbContext : DbContext
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
         b.Entity<HostIdentityLink>().HasQueryFilter(e =>
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<ExchangeRate>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<AccountHead>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<ApprovalRequest>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<RolePermission>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<Shipment>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<ShipmentCost>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<ShipmentItem>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<Batch>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<ExpenseCategory>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<CapitalEntry>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<FundTransfer>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<StockReconciliation>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<StockReconciliationLine>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<SalesMemo>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<SalesMemoItem>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<Employee>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<SalaryPayment>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
 
         // ---- Keys & indexes ----
         b.Entity<CommerceTenant>().HasIndex(e => e.Slug).IsUnique();
@@ -181,6 +244,9 @@ public class CommerceDbContext : DbContext
         b.Entity<Offer>().HasIndex(e => new { e.WorkspaceId, e.IsActive, e.EndsAtUtc });
         b.Entity<Coupon>().HasIndex(e => new { e.WorkspaceId, e.Code }).IsUnique();
         b.Entity<PriceChange>().HasIndex(e => new { e.WorkspaceId, e.VariantId, e.CreatedAtUtc });
+        b.Entity<PriceListEntry>().HasIndex(e => new { e.WorkspaceId, e.VariantId });
+        b.Entity<PriceListEntry>().HasIndex(e => new { e.WorkspaceId, e.CustomerId });
+        b.Entity<PriceListEntry>().HasIndex(e => new { e.WorkspaceId, e.Tag });
 
         b.Entity<Order>().HasIndex(e => new { e.WorkspaceId, e.OrderNumber }).IsUnique();
         b.Entity<Order>().HasIndex(e => new { e.WorkspaceId, e.Status, e.PlacedAtUtc });
@@ -212,11 +278,36 @@ public class CommerceDbContext : DbContext
         b.Entity<HostIdentityLink>().HasIndex(e => new { e.ConnectionId, e.Subject }).IsUnique();
         b.Entity<HostIdentityLink>().HasIndex(e => new { e.ConnectionId, e.UserId }).IsUnique();
         b.Entity<HostLaunchCode>().HasIndex(e => e.CodeHash).IsUnique();
-        b.Entity<HostLaunchCode>().HasIndex(e => e.ExpiresAtUtc);
-        b.Entity<HostLaunchCode>().Property(e => e.Subject).HasMaxLength(128);
+        b.Entity<HostLaunchCode>().HasIndex(e => e.ExpiresAtUtc);        b.Entity<HostLaunchCode>().Property(e => e.Subject).HasMaxLength(128);
         b.Entity<HostLaunchCode>().Property(e => e.DisplayName).HasMaxLength(120);
         b.Entity<HostLaunchCode>().Property(e => e.ReturnPath).HasMaxLength(300);
         b.Entity<HostIdentityLink>().Property(e => e.Subject).HasMaxLength(128);
+
+        b.Entity<Notification>().HasIndex(e => new { e.WorkspaceId, e.UserId, e.IsRead, e.CreatedAtUtc });
+        b.Entity<Notification>().HasIndex(e => new { e.WorkspaceId, e.UserId, e.DedupeKey }).IsUnique();
+        b.Entity<MediaAsset>().HasIndex(e => new { e.WorkspaceId, e.CreatedAtUtc });
+
+        b.Entity<ExchangeRate>().HasIndex(e => new { e.WorkspaceId, e.FromCurrency, e.ToCurrency, e.EffectiveDate });
+        b.Entity<AccountHead>().HasIndex(e => new { e.WorkspaceId, e.Type, e.Name });
+        b.Entity<ApprovalRequest>().HasIndex(e => new { e.WorkspaceId, e.Status, e.CreatedAtUtc });
+        b.Entity<RolePermission>().HasIndex(e => new { e.WorkspaceId, e.Role, e.Module }).IsUnique();
+        b.Entity<Shipment>().HasIndex(e => new { e.WorkspaceId, e.PurchaseOrderId });
+        b.Entity<ShipmentCost>().HasIndex(e => new { e.WorkspaceId, e.ShipmentId });
+        b.Entity<ShipmentItem>().HasIndex(e => new { e.WorkspaceId, e.ShipmentId });
+        b.Entity<ShipmentItem>().HasIndex(e => new { e.WorkspaceId, e.PurchaseOrderItemId });
+        b.Entity<Batch>().HasIndex(e => new { e.WorkspaceId, e.VariantId, e.WarehouseId });
+        b.Entity<Batch>().HasIndex(e => new { e.WorkspaceId, e.LotNumber });
+        b.Entity<ExpenseCategory>().HasIndex(e => new { e.WorkspaceId, e.Name }).IsUnique();
+        b.Entity<CapitalEntry>().HasIndex(e => new { e.WorkspaceId, e.OccurredAtUtc });
+        b.Entity<FundTransfer>().HasIndex(e => new { e.WorkspaceId, e.TransferredAtUtc });
+        b.Entity<StockReconciliation>().HasIndex(e => new { e.WorkspaceId, e.WarehouseId, e.DateUtc }).IsUnique();
+        b.Entity<StockReconciliationLine>().HasIndex(e => new { e.WorkspaceId, e.ReconciliationId });
+        b.Entity<SalesMemo>().HasIndex(e => new { e.WorkspaceId, e.MemoNumber }).IsUnique();
+        b.Entity<SalesMemo>().HasIndex(e => new { e.WorkspaceId, e.Status, e.DateUtc });
+        b.Entity<SalesMemoItem>().HasIndex(e => e.MemoId);
+        b.Entity<Employee>().HasIndex(e => new { e.WorkspaceId, e.IsActive, e.Name });
+        b.Entity<SalaryPayment>().HasIndex(e => new { e.WorkspaceId, e.EmployeeId, e.Status });
+        b.Entity<SalaryPayment>().HasIndex(e => new { e.WorkspaceId, e.EmployeeId, e.Period, e.Kind });
 
         // Relationships for critical invariants / cascades.
         b.Entity<ProductVariant>().HasOne<Product>().WithMany()
@@ -231,6 +322,8 @@ public class CommerceDbContext : DbContext
             .HasForeignKey(e => e.OrderId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<OrderReturn>().HasOne<Order>().WithMany()
             .HasForeignKey(e => e.OrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<SalesMemoItem>().HasOne<SalesMemo>().WithMany()
+            .HasForeignKey(e => e.MemoId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<CustomerAddress>().HasOne<Customer>().WithMany()
             .HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PurchaseOrderItem>().HasOne<PurchaseOrder>().WithMany()
@@ -245,6 +338,15 @@ public class CommerceDbContext : DbContext
                 property.SetScale(2);
             }
         }
+
+        // FX rates need finer scale than money; override the global 18,2 loop above.
+        b.Entity<ExchangeRate>().Property(e => e.Rate).HasPrecision(18, 6);
+        b.Entity<ShipmentCost>().Property(e => e.FxRate).HasPrecision(18, 6);
+        b.Entity<Batch>().Property(e => e.FxRate).HasPrecision(18, 6);
+        b.Entity<Batch>().Property(e => e.RmbCostPerUnit).HasPrecision(18, 6);
+        b.Entity<PurchaseOrder>().Property(e => e.FxRate).HasPrecision(18, 6);
+        b.Entity<SupplierPayment>().Property(e => e.FxRate).HasPrecision(18, 6);
+        b.Entity<FundTransfer>().Property(e => e.FxRate).HasPrecision(18, 6);
     }
 
     public override int SaveChanges()

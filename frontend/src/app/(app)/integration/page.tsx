@@ -205,7 +205,6 @@ export default function IntegrationPage() {
   return (
     <div className="space-y-5">
       <PageHeader
-        eyebrow="Workspace"
         title="Integration"
         description="A versioned, read-only boundary for a host platform. Tokens are scoped and revocable; tenant identity is always derived server-side."
       >
@@ -231,16 +230,16 @@ export default function IntegrationPage() {
                 action={<StatusBadge status={data.status} />}
               />
               <CardBody className="grid gap-x-8 sm:grid-cols-2">
-                <div className="divide-y divide-[#efede5] py-0">
+                <div className="divide-y divide-line-faint py-0">
                   <InfoRow label="Workspace" value={data.workspaceName} />
                   <InfoRow
                     label="Connection ID"
-                    value={data.connectionId ? <span className="font-mono text-[10px]">{data.connectionId.slice(0, 8)}…</span> : "Not provisioned"}
+                    value={data.connectionId ? <span className="font-mono text-[11px]">{data.connectionId.slice(0, 8)}…</span> : "Not provisioned"}
                   />
                   <InfoRow label="Host customer" value={data.hostCustomerId ?? "—"} />
                   <InfoRow label="Host project" value={data.hostProjectId ?? "—"} />
                 </div>
-                <div className="divide-y divide-[#efede5] py-0">
+                <div className="divide-y divide-line-faint py-0">
                   <InfoRow label="Contract" value={data.apiContractVersion} />
                   <InfoRow label="Last connected" value={data.lastConnectedAtUtc ? dateTime(data.lastConnectedAtUtc) : "Never"} />
                   <InfoRow
@@ -249,7 +248,7 @@ export default function IntegrationPage() {
                   />
                   <InfoRow
                     label="Webhook"
-                    value={data.webhookUrl ? <span className="break-all font-mono text-[10px]">{data.webhookUrl}</span> : "Not configured"}
+                    value={data.webhookUrl ? <span className="break-all font-mono text-[11px]">{data.webhookUrl}</span> : "Not configured"}
                   />
                 </div>
               </CardBody>
@@ -266,7 +265,7 @@ export default function IntegrationPage() {
                 <Button variant="danger" size="sm" icon="trash" onClick={() => setConnectionAction("revoke")}>
                   Revoke permanently
                 </Button>
-                <span className="ml-auto flex items-center gap-1.5 text-[10px] text-muted">
+                <span className="ml-auto flex items-center gap-1.5 text-[12px] text-muted">
                   <Icon name={data.provisioningConfigured ? "check" : "alert"} size={12} />
                   {data.provisioningConfigured ? "HMAC provisioning configured" : "Provisioning secret not configured"}
                 </span>
@@ -275,28 +274,28 @@ export default function IntegrationPage() {
 
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-2">
               <Card className="px-4 py-3.5">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Active API keys</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Active API keys</p>
                 <p className="num mt-1 text-xl font-semibold leading-none">{number(activeKeys)}</p>
-                <p className="mt-1 text-[10px] text-muted">{keys.data?.length ?? 0} total, including revoked</p>
+                <p className="mt-1 text-[12px] text-muted">{keys.data?.length ?? 0} total, including revoked</p>
               </Card>
               <Card className="px-4 py-3.5">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Pending events</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Pending events</p>
                 <p className="num mt-1 text-xl font-semibold leading-none">{number(data.pendingEvents)}</p>
-                <p className="mt-1 text-[10px] text-muted">Awaiting webhook delivery</p>
+                <p className="mt-1 text-[12px] text-muted">Awaiting webhook delivery</p>
               </Card>
               <Card className="px-4 py-3.5">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Failed deliveries</p>
-                <p className={cn("num mt-1 text-xl font-semibold leading-none", data.failedDeliveries > 0 ? "text-rose-600" : "text-ink")}>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Failed deliveries</p>
+                <p className={cn("num mt-1 text-xl font-semibold leading-none", data.failedDeliveries > 0 ? "text-rose-700" : "text-ink")}>
                   {number(data.failedDeliveries)}
                 </p>
-                <p className="mt-1 text-[10px] text-muted">{deadLettered} dead-lettered</p>
+                <p className="mt-1 text-[12px] text-muted">{deadLettered} dead-lettered</p>
               </Card>
               <Card className="px-4 py-3.5">
-                <p className="text-[10.5px] font-medium uppercase tracking-[0.08em] text-muted">Provisioned</p>
+                <p className="text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Provisioned</p>
                 <p className="mt-1 text-[15px] font-semibold leading-tight">
                   {data.provisionedAtUtc ? dateTime(data.provisionedAtUtc) : "Not yet"}
                 </p>
-                <p className="mt-1 text-[10px] text-muted">Host-initiated setup</p>
+                <p className="mt-1 text-[12px] text-muted">Host-initiated setup</p>
               </Card>
             </div>
           </div>
@@ -306,10 +305,12 @@ export default function IntegrationPage() {
               <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-amber-700" />
               <div>
                 <p className="text-[12px] font-medium text-amber-900">Host provisioning is not configured on this deployment</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-amber-800">
-                  The HMAC provisioning secret is absent, so a Get Assist host cannot create a connection yet. Scoped API
-                  keys can still be created manually below for testing the read APIs. This is not a working Get Assist
-                  integration.
+                <p className="mt-0.5 max-w-[58ch] text-[12px] leading-relaxed text-amber-800">
+                  The HMAC provisioning secret is absent, so a Get Assist host cannot create a connection yet.
+                </p>
+                <p className="mt-1.5 max-w-[58ch] text-[12px] leading-relaxed text-amber-800">
+                  Scoped API keys can still be created manually below for testing the read APIs. This deployment is
+                  not a working Get Assist integration.
                 </p>
               </div>
             </div>
@@ -320,7 +321,7 @@ export default function IntegrationPage() {
               <Icon name="alert" size={16} className="mt-0.5 shrink-0 text-rose-700" />
               <div>
                 <p className="text-[12px] font-medium text-rose-900">Last connection error</p>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-rose-800">{data.lastError}</p>
+                <p className="mt-0.5 max-w-[70ch] text-[12px] leading-relaxed text-rose-800">{data.lastError}</p>
               </div>
             </div>
           )}
@@ -343,7 +344,7 @@ export default function IntegrationPage() {
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3">
             <div>
               <p className="text-[13px] font-semibold">Scoped API keys</p>
-              <p className="text-[11px] text-muted">
+              <p className="text-[12px] text-muted">
                 Keys are hashed at rest. The raw value is shown once, at creation.
               </p>
             </div>
@@ -383,7 +384,7 @@ export default function IntegrationPage() {
                   <TR key={key.id}>
                     <TD>
                       <p className="text-[12.5px] font-medium text-ink">{key.name}</p>
-                      <p className="mt-0.5 text-[10px] text-muted">Created {dateTime(key.createdAtUtc)}</p>
+                      <p className="mt-0.5 text-[12px] text-muted">Created {dateTime(key.createdAtUtc)}</p>
                     </TD>
                     <TD className="font-mono text-[11px] text-ink-soft">{key.keyPrefix}…</TD>
                     <TD>
@@ -395,7 +396,7 @@ export default function IntegrationPage() {
                         ))}
                       </div>
                     </TD>
-                    <TD className="text-[11px] text-muted">
+                    <TD className="text-[12px] text-muted">
                       {key.lastUsedAtUtc ? relative(key.lastUsedAtUtc) : "Never"}
                     </TD>
                     <TD>
@@ -448,18 +449,18 @@ export default function IntegrationPage() {
                 {(events.data ?? []).map((event) => (
                   <TR key={event.id}>
                     <TD>
-                      <p className="font-mono text-[10.5px] font-medium text-ink">{event.type}</p>
-                      <p className="mt-0.5 text-[9.5px] text-muted">v{event.version} · {relative(event.occurredAtUtc)}</p>
+                      <p className="font-mono text-[11px] font-medium text-ink">{event.type}</p>
+                      <p className="mt-0.5 text-[12px] text-muted">v{event.version} · {relative(event.occurredAtUtc)}</p>
                     </TD>
-                    <TD className="max-w-[140px] truncate font-mono text-[10px] text-muted">{event.subjectId}</TD>
+                    <TD className="max-w-[140px] truncate font-mono text-[11px] text-muted">{event.subjectId}</TD>
                     <TD>
                       <StatusBadge status={event.status} />
                     </TD>
                     <TD align="right" className="num text-[12px]">{event.attempts}</TD>
-                    <TD className="whitespace-nowrap text-[10.5px] text-muted">
+                    <TD className="whitespace-nowrap text-[12px] text-muted">
                       {event.status === "Delivered" ? "—" : dateTime(event.nextAttemptAtUtc)}
                     </TD>
-                    <TD className="max-w-[200px] truncate text-[10.5px] text-rose-600">{event.lastError ?? "—"}</TD>
+                    <TD className="max-w-[200px] truncate text-[12px] text-rose-700">{event.lastError ?? "—"}</TD>
                     <TD align="right">
                       <div className="flex justify-end gap-1">
                         <Button variant="ghost" size="sm" icon="external" onClick={() => setEventView(event)}>
@@ -508,16 +509,16 @@ export default function IntegrationPage() {
               <tbody>
                 {(deliveries.data ?? []).map((delivery) => (
                   <TR key={delivery.id}>
-                    <TD className="font-mono text-[10.5px] text-ink-soft">{delivery.eventType}</TD>
+                    <TD className="font-mono text-[11px] text-ink-soft">{delivery.eventType}</TD>
                     <TD align="right" className="num text-[12px]">{delivery.attempt}</TD>
                     <TD>
                       <Badge tone={delivery.success ? "emerald" : "rose"} dot>
                         {delivery.success ? "Delivered" : delivery.error ?? "Failed"}
                       </Badge>
                     </TD>
-                    <TD align="right" className="num text-[11.5px] text-muted">{delivery.statusCode ?? "—"}</TD>
-                    <TD align="right" className="num text-[11.5px] text-muted">{delivery.durationMs} ms</TD>
-                    <TD className="whitespace-nowrap text-[10.5px] text-muted">{dateTime(delivery.createdAtUtc)}</TD>
+                    <TD align="right" className="num text-[12px] text-muted">{delivery.statusCode ?? "—"}</TD>
+                    <TD align="right" className="num text-[12px] text-muted">{delivery.durationMs} ms</TD>
+                    <TD className="whitespace-nowrap text-[12px] text-muted">{dateTime(delivery.createdAtUtc)}</TD>
                   </TR>
                 ))}
               </tbody>
@@ -550,8 +551,8 @@ export default function IntegrationPage() {
                         <Icon name="check" size={10} />
                       </span>
                       <span>
-                        <span className="block text-[11.5px] font-medium text-ink">{title}</span>
-                        <span className="mt-0.5 block text-[10.5px] leading-relaxed text-muted">{body}</span>
+                        <span className="block text-[12px] font-medium text-ink">{title}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{body}</span>
                       </span>
                     </li>
                   ))}
@@ -579,14 +580,14 @@ export default function IntegrationPage() {
                         <Icon name="alert" size={10} />
                       </span>
                       <span>
-                        <span className="block text-[11.5px] font-medium text-ink">{title}</span>
-                        <span className="mt-0.5 block text-[10.5px] leading-relaxed text-muted">{body}</span>
+                        <span className="block text-[12px] font-medium text-ink">{title}</span>
+                        <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{body}</span>
                       </span>
                     </li>
                   ))}
                 </ul>
-                <div className="mt-4 rounded-lg border border-dashed border-line-strong bg-[#faf9f5] p-3">
-                  <p className="text-[10.5px] leading-relaxed text-muted">
+                <div className="mt-4 rounded-lg bg-surface-hover p-3">
+                  <p className="max-w-[60ch] text-[12px] leading-relaxed text-muted">
                     Integration details, example requests and the list of Get Assist agreements required before go-live
                     are in <span className="font-mono">docs/GET_ASSIST_INTEGRATION.md</span>.
                   </p>
@@ -602,7 +603,7 @@ export default function IntegrationPage() {
               action={<Badge tone="zinc">Expected: 501</Badge>}
             />
             <CardBody className="space-y-3">
-              <p className="text-[11.5px] leading-relaxed text-muted">
+              <p className="text-[12px] leading-relaxed text-muted">
                 This button performs a live request. It does not sign anyone in and it does not fabricate success. Until
                 an OpenID Connect contract is agreed and configured, the API correctly refuses the exchange.
               </p>
@@ -619,7 +620,7 @@ export default function IntegrationPage() {
               {ssoResult && (
                 <div
                   className={cn(
-                    "rounded-lg border px-3 py-2.5 text-[11px] leading-relaxed",
+                    "rounded-lg border px-3 py-2.5 text-[12px] leading-relaxed",
                     ssoResult.ok ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-amber-200 bg-amber-50 text-amber-900",
                   )}
                 >
@@ -639,11 +640,11 @@ export default function IntegrationPage() {
                   { scope: "customers.read", paths: ["GET /customers/search", "GET /customers/{id}", "GET /customers/{id}/orders"] },
                   { scope: "orders.read", paths: ["GET /orders/{id}", "GET /orders/{id}/status"] },
                 ].map((group) => (
-                  <div key={group.scope} className="rounded-lg border border-line bg-[#faf9f5] p-3">
+                  <div key={group.scope} className="rounded-lg border border-line bg-surface-hover p-3">
                     <Badge tone="brand">{group.scope}</Badge>
                     <ul className="mt-2 space-y-1">
                       {group.paths.map((path) => (
-                        <li key={path} className="font-mono text-[10px] leading-relaxed text-ink-soft">
+                        <li key={path} className="font-mono text-[12px] leading-relaxed text-ink-soft">
                           {path}
                         </li>
                       ))}
@@ -693,7 +694,7 @@ export default function IntegrationPage() {
                   <Badge tone={testerOutput.status >= 200 && testerOutput.status < 300 ? "emerald" : "rose"}>
                     HTTP {testerOutput.status}
                   </Badge>
-                  <pre className="max-h-[260px] overflow-auto rounded-lg border border-line bg-[#faf9f5] p-3 font-mono text-[10.5px] leading-relaxed text-ink-soft">
+                  <pre className="max-h-[260px] overflow-auto rounded-lg border border-line bg-surface-hover p-3 font-mono text-[11px] leading-relaxed text-ink-soft">
                     {testerOutput.body}
                   </pre>
                 </div>
@@ -723,13 +724,13 @@ export default function IntegrationPage() {
                 ].map((evt) => (
                   <span
                     key={evt}
-                    className="rounded-md border border-line bg-[#faf9f5] px-2 py-1 font-mono text-[10.5px] text-ink-soft"
+                    className="rounded-md border border-line bg-surface-hover px-2 py-1 font-mono text-[12px] text-ink-soft"
                   >
                     {evt}
                   </span>
                 ))}
               </div>
-              <p className="text-[11px] leading-relaxed text-muted">
+              <p className="max-w-[60ch] text-[12px] leading-relaxed text-muted">
                 Verify <span className="font-mono">X-Commerce-Signature: sha256=&lt;hex&gt;</span> by computing{" "}
                 <span className="font-mono">HMAC_SHA256(webhookSecret, &quot;&#123;X-Commerce-Timestamp&#125;.&#123;rawBody&#125;&quot;)</span>{" "}
                 and deduplicate on <span className="font-mono">X-Commerce-Event-Id</span>. Host lifecycle actions:{" "}
@@ -776,7 +777,7 @@ export default function IntegrationPage() {
                     key={scope.value}
                     className={cn(
                       "flex cursor-pointer items-start gap-2.5 rounded-lg border p-2.5 transition-colors",
-                      checked ? "border-brand bg-brand-soft/50" : "border-line bg-[#faf9f5] hover:border-line-strong",
+                      checked ? "border-brand bg-brand-soft/50" : "border-line bg-surface-hover hover:border-line-strong",
                     )}
                   >
                     <input
@@ -790,12 +791,12 @@ export default function IntegrationPage() {
                             : [...keyForm.scopes, scope.value],
                         })
                       }
-                      className="mt-0.5 h-3.5 w-3.5 accent-[#1d5d45]"
+                      className="mt-0.5 h-3.5 w-3.5 accent-brand"
                     />
                     <span>
-                      <span className="block text-[11.5px] font-medium text-ink">{scope.label}</span>
-                      <span className="mt-0.5 block font-mono text-[9.5px] text-muted">{scope.value}</span>
-                      <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">{scope.hint}</span>
+                      <span className="block text-[12px] font-medium text-ink">{scope.label}</span>
+                      <span className="mt-0.5 block font-mono text-[11px] text-muted">{scope.value}</span>
+                      <span className="mt-0.5 block text-[12px] leading-relaxed text-muted">{scope.hint}</span>
                     </span>
                   </label>
                 );
@@ -818,15 +819,15 @@ export default function IntegrationPage() {
       >
         {createdKey && (
           <div className="space-y-3">
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900">
+            <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[12px] leading-relaxed text-amber-900">
               Store this value in a secret manager. Anyone with the key can read the scopes you selected.
             </div>
-            <div className="rounded-lg border border-line bg-[#faf9f5] p-3">
-              <p className="text-[10px] font-medium uppercase tracking-[0.1em] text-muted">Secret</p>
+            <div className="rounded-lg border border-line bg-surface-hover p-3">
+              <p className="text-[11px] font-medium uppercase tracking-[0.1em] text-muted">Secret</p>
               <p className="mt-1.5 break-all font-mono text-[11px] leading-relaxed text-ink">{createdKey.key}</p>
             </div>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] text-muted">
+              <p className="text-[12px] text-muted">
                 {createdKey.client.name} · {createdKey.client.scopes.join(", ")}
               </p>
               <CopyButton value={createdKey.key} label="Copy secret" />
@@ -852,11 +853,11 @@ export default function IntegrationPage() {
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge status={eventView.status} />
               <Badge tone="zinc">v{eventView.version}</Badge>
-              <span className="text-[10.5px] text-muted">
+              <span className="text-[12px] text-muted">
                 {dateTime(eventView.occurredAtUtc)} · {eventView.attempts} attempt(s)
               </span>
             </div>
-            <pre className="max-h-[320px] overflow-auto rounded-lg border border-line bg-[#faf9f5] p-3 font-mono text-[10.5px] leading-relaxed text-ink-soft">
+            <pre className="max-h-[320px] overflow-auto rounded-lg border border-line bg-surface-hover p-3 font-mono text-[11px] leading-relaxed text-ink-soft">
               {prettyJson(eventView.payloadJson)}
             </pre>
           </div>
@@ -906,7 +907,7 @@ export default function IntegrationPage() {
           </Field>
         )}
         {connectionAction !== "reconnect" && (
-          <p className="text-[11.5px] leading-relaxed text-muted">
+          <p className="text-[12px] leading-relaxed text-muted">
             {connectionAction === "revoke"
               ? "This action cannot be undone from the dashboard. A new connection must be provisioned with a new API key."
               : "You can enable the connection again later without creating new keys."}
@@ -924,7 +925,7 @@ export default function IntegrationPage() {
         loading={revokeBusy}
       />
 
-      <div className="flex items-center gap-2 text-[10.5px] text-muted">
+      <div className="flex items-center gap-2 text-[12px] text-muted">
         <Icon name="shield" size={11} />
         No client-supplied tenant or workspace identifier is trusted on any integration endpoint.
       </div>
