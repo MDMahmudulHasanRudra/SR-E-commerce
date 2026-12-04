@@ -550,7 +550,7 @@ export default function SettingsPage() {
                     value={config.theme}
                     onChange={(event) => updateConfig({ theme: event.target.value as ThemePreset })}
                   >
-                    <option value="northwind">Northwind Olive (Default)</option>
+                    <option value="northwind">Midnight Navy &amp; Gold (Default)</option>
                     <option value="slate">Enterprise Slate &amp; Teal</option>
                     <option value="cobalt">Cobalt Blue</option>
                     <option value="host">Host Neutral (Chithii / Get Assist)</option>

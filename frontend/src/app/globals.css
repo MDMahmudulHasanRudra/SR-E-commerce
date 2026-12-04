@@ -1,40 +1,60 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------ Design tokens · Midnight
+   A premium enterprise palette: trust navy for action, gold for stored value,
+   and cool navy-tinted neutrals so the canvas never reads as dead gray.
+   Four layers: neutral foundation → functional accent → semantic → theming.
+   Every business screen consumes these variables, so retheming is one edit. */
 :root {
-  --canvas: #f5f4ef;
+  /* Layer 1 — neutral foundation */
+  --canvas: #f4f6fa;
   --surface: #ffffff;
-  --surface-muted: #faf9f6;
-  --ink: #171914;
-  --ink-soft: #3d413a;
-  --muted: #666b60;
-  --line: #e5e3da;
-  --line-strong: #d6d3c7;
-  --brand: #1d5d45;
-  --brand-hover: #164b37;
-  --brand-soft: #e8f1eb;
-  --lime: #d8f36b;
-  --sidebar: #11140f;
-  --sidebar-soft: #1a1e16;
-  --surface-sunken: #ecebe4;
-  --surface-hover: #faf9f5;
-  --line-faint: #efede5;
-  --ink-hover: #2c3028;
-  --sidebar-fg: #eceee6;
-  --sidebar-muted: #a4a899;
-  --sidebar-icon: #878d7d;
-  --sidebar-group: #7d8474;
-  --sidebar-active: #252b1f;
-  --sidebar-hover: rgba(255, 255, 255, 0.05);
-  --sidebar-line: rgba(255, 255, 255, 0.08);
-  --chart-1: #1d5d45;
-  --chart-2: #c3a94e;
-  --chart-3: #7f9470;
-  --chart-4: #cf7a55;
-  --chart-5: #7086a8;
-  --chart-6: #a07fa8;
-  --danger: #b4432f;
-  --danger-hover: #9c3827;
-  --lime-ink: #171914;
+  --surface-muted: #fafbfd;
+  --surface-sunken: #edf1f7;
+  --surface-hover: #f6f9fc;
+  --line: #e3e8f0;
+  --line-strong: #cfd7e3;
+  --line-faint: #ebeff5;
+
+  /* Text: heading ≈ near-black, body, subtext — never pure black */
+  --ink: #0f172a;
+  --ink-soft: #334155;
+  --ink-hover: #1e293b;
+  --muted: #5f6e84;
+
+  /* Layer 2 — functional accent: trust navy + premium gold */
+  --brand: #1e3a8a;
+  --brand-hover: #172e6b;
+  --brand-soft: #e9eefb;
+  --gold: #d4a72c;
+  --gold-deep: #8f6b16;
+  --gold-soft: #fbf3dc;
+  /* Signal colour used on the dark frame and in text selection */
+  --lime: #e9c46a;
+  --lime-ink: #0f172a;
+
+  /* The frame — a slightly richer navy than the canvas so it anchors the page */
+  --sidebar: #0c1526;
+  --sidebar-soft: #131e33;
+  --sidebar-active: #1b2a45;
+  --sidebar-fg: #e8edf6;
+  --sidebar-muted: #94a3b8;
+  --sidebar-icon: #7c8ca6;
+  --sidebar-group: #7487a1;
+  --sidebar-hover: rgba(255, 255, 255, 0.06);
+  --sidebar-line: rgba(255, 255, 255, 0.09);
+
+  /* Layer 3 — semantic: destructive stays red, whatever the brand says */
+  --danger: #b42318;
+  --danger-hover: #912018;
+
+  /* Charts — full spectrum at even perceived brightness (OKLCH-inspired) */
+  --chart-1: #1e3a8a;
+  --chart-2: #a16207;
+  --chart-3: #0f766e;
+  --chart-4: #7c3aed;
+  --chart-5: #be123c;
+  --chart-6: #0369a1;
 }
 
 :root[data-theme="slate"] {
@@ -157,6 +177,9 @@
   --color-brand: var(--brand);
   --color-brand-hover: var(--brand-hover);
   --color-brand-soft: var(--brand-soft);
+  --color-gold: var(--gold);
+  --color-gold-deep: var(--gold-deep);
+  --color-gold-soft: var(--gold-soft);
   --color-lime: var(--lime);
   --color-sidebar: var(--sidebar);
   --color-sidebar-soft: var(--sidebar-soft);

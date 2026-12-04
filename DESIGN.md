@@ -1,39 +1,42 @@
 ---
 name: Commerce Workspace
-description: Multi-tenant commerce ERP — warm paper canvas, deep forest brand, lime signal, dark sidebar.
+description: Multi-tenant commerce ERP — midnight navy frame, trust-navy actions, gold value signal, cool neutral canvas.
 colors:
-  canvas: "#f5f4ef"
+  canvas: "#f4f6fa"
   surface: "#ffffff"
-  surface-muted: "#faf9f6"
-  surface-sunken: "#ecebe4"
-  surface-hover: "#faf9f5"
-  ink: "#171914"
-  ink-soft: "#3d413a"
-  ink-hover: "#2c3028"
-  muted: "#666b60"
-  line: "#e5e3da"
-  line-faint: "#efede5"
-  line-strong: "#d6d3c7"
-  brand: "#1d5d45"
-  brand-hover: "#164b37"
-  brand-soft: "#e8f1eb"
-  lime: "#d8f36b"
-  sidebar: "#11140f"
-  sidebar-soft: "#1a1e16"
-  sidebar-fg: "#eceee6"
-  sidebar-muted: "#a4a899"
-  sidebar-icon: "#878d7d"
-  sidebar-group: "#7d8474"
-  sidebar-active: "#252b1f"
-  chart-1: "#1d5d45"
-  chart-2: "#c3a94e"
-  chart-3: "#7f9470"
-  chart-4: "#cf7a55"
-  chart-5: "#7086a8"
-  chart-6: "#a07fa8"
-  danger: "#b4432f"
-  danger-hover: "#9c3827"
-  lime-ink: "#171914"
+  surface-muted: "#fafbfd"
+  surface-sunken: "#edf1f7"
+  surface-hover: "#f6f9fc"
+  ink: "#0f172a"
+  ink-soft: "#334155"
+  ink-hover: "#1e293b"
+  muted: "#5f6e84"
+  line: "#e3e8f0"
+  line-faint: "#ebeff5"
+  line-strong: "#cfd7e3"
+  brand: "#1e3a8a"
+  brand-hover: "#172e6b"
+  brand-soft: "#e9eefb"
+  gold: "#d4a72c"
+  gold-deep: "#8f6b16"
+  gold-soft: "#fbf3dc"
+  lime: "#e9c46a"
+  sidebar: "#0c1526"
+  sidebar-soft: "#131e33"
+  sidebar-fg: "#e8edf6"
+  sidebar-muted: "#94a3b8"
+  sidebar-icon: "#7c8ca6"
+  sidebar-group: "#7487a1"
+  sidebar-active: "#1b2a45"
+  chart-1: "#1e3a8a"
+  chart-2: "#a16207"
+  chart-3: "#0f766e"
+  chart-4: "#7c3aed"
+  chart-5: "#be123c"
+  chart-6: "#0369a1"
+  danger: "#b42318"
+  danger-hover: "#912018"
+  lime-ink: "#0f172a"
 typography:
   display:
     fontFamily: "Geist, ui-sans-serif, system-ui, sans-serif"
@@ -144,21 +147,23 @@ components:
 ## Overview
 
 Commerce Workspace is an operations surface, not a marketing site. The visual
-world is **warm paper under a deep forest canopy**: an off-white canvas that
-reads like stock paper, a dark near-black-green sidebar that anchors the frame,
-forest-green as the working brand colour, and lime as a single high-signal
-accent for the active item, the live dot, and the logo mark.
+world is **midnight navy under a gold signal**: a cool off-white canvas with a
+hint of blue so the neutrals never read as dead gray, a deep navy frame that
+anchors the page, trust navy as the working brand colour, and gold as the single
+high-signal accent for the active item, the logo mark and stored value.
 
 The target feeling is *calm density* — a desk an operator returns to for eight
 hours. Surfaces are quiet, borders are faint, and colour is reserved for state:
 money in, money out, warnings, and the one active navigation row. Nothing
-decorative competes with a number. Familiarity is earned: this refines an
-existing identity rather than replacing it.
+decorative competes with a number. The palette follows a four-layer build —
+neutral foundation, functional accent, semantic status, then theming — and every
+text pair was checked against WCAG (body ≥ 4.5:1, chart strokes ≥ 3:1).
 
-Four themes ship from the same token contract — `northwind` (default warm
-paper), `slate` (cool teal), `cobalt` (blue), and `host` (neutral zinc for
-embedded host pages). Every component consumes semantic tokens, never raw hex,
-so a theme swap restyles the whole product including the sidebar and charts.
+Four themes ship from the same token contract — `northwind` (Midnight Navy &
+Gold, the default), `slate` (cool teal), `cobalt` (blue), and `host` (neutral
+zinc for embedded host pages). Every component consumes semantic tokens, never
+raw hex, so a theme swap restyles the whole product including the sidebar and
+charts.
 
 ## Colors
 
@@ -174,19 +179,22 @@ secondary body and ghost-button text. `muted` is labels, hints, helper copy and
 placeholder text. Do not use `muted` for anything a user must read to make a
 decision.
 
-**Brand.** Deep forest `brand` carries primary actions, focus rings, links and
+**Brand.** Trust navy `brand` carries primary actions, focus rings, links and
 selected states. `brand-soft` is the tinted fill for soft buttons, brand badges
-and informational callouts. `lime` is the signal accent — active nav rail, logo
-tile, live status dot, selection highlight — and is never used for body text or
-large fills. `lime-ink` is the fixed dark ink that sits on a lime tile in every
-theme. `danger` / `danger-hover` are the only theme-invariant action pair, used
-for destructive buttons; error *copy* uses the rose status scale instead.
+and informational callouts. `gold` / `gold-deep` / `gold-soft` are the stored-value
+material: gold is reserved for money that can be spent — gift-card faces and
+balances — and `gold-deep` is the only gold allowed to be text on a light
+surface (≥ 4.5:1). `lime` is the signal accent — active nav rail, logo tile, live
+status dot, selection highlight — and is never used for body text or large
+fills. `lime-ink` is the fixed dark ink that sits on a gold tile in every theme.
+`danger` / `danger-hover` are the only theme-invariant action pair, used for
+destructive buttons; error *copy* uses the rose status scale instead.
 
 **Sidebar.** The sidebar has its own scale (`sidebar`, `sidebar-soft`,
 `sidebar-fg`, `sidebar-muted`, `sidebar-icon`, `sidebar-group`,
 `sidebar-active`) so dark-chrome contrast can be tuned per theme. Active nav
-rows use `sidebar-active` plus a 2px inset lime rail; the label goes white and
-the icon goes lime.
+rows use `sidebar-active` plus a 2px inset `lime` (gold) rail; the label goes
+white and the icon goes gold.
 
 **Charts.** `chart-1` … `chart-6` are per-theme categorical colours. They are
 the only sanctioned series palette; never hand-pick a hex for a series. Semantic
@@ -222,11 +230,12 @@ drops below 11px; prose and helper copy sit at 12px or above. The only exception
 is non-interactive legal smallprint in a print document, which may use 10px.
 Several legacy 9.5–10.5px values were raised to meet this floor.
 
-**Deliberate exceptions.** The two detector warnings that this system
-intentionally keeps are recorded in `.impeccable/config.json`: Geist (the
-incumbent product face — changing it would break the established identity) and
-the warm paper canvas `#f5f4ef` (the product's deliberate surface, not a default
-cream). Both are identity decisions, not accidents.
+**Deliberate exceptions.** The detector warnings that this system intentionally
+keeps are recorded in `.impeccable/config.json`: Geist (the incumbent product
+face — changing it would break the established identity). The canvas is a
+deliberate surface, `#f4f6fa`, not a default white: it is tinted with the navy
+hue so raised white cards read as raised. Both are identity decisions, not
+accidents.
 
 ## Layout
 
@@ -272,12 +281,12 @@ area stays close to the paper.
 - Full pill — badges, status dots, count pills, the workspace switcher.
 
 Geometry is rectangular and calm. No blob shapes, no skewed cards, no
-asymmetric decorative borders. The only line accent is the 2px lime inset rail
+asymmetric decorative borders. The only line accent is the 2px gold inset rail
 on the active nav item.
 
 ## Components
 
-**Buttons** — variants `primary` (ink), `brand` (forest), `secondary` (white +
+**Buttons** — variants `primary` (ink), `brand` (navy), `secondary` (white +
 border), `ghost` (transparent), `soft` (brand tint), `danger` (brick). Sizes
 `sm` 32px, `md` 40px, `lg` 44px, `icon` 36px square. All share a 150ms
 colour/shadow transition, a 2px `brand/40` focus ring offset from the canvas,
@@ -320,7 +329,7 @@ activates with Enter/Space; nested buttons stop propagation. Keep the row's
 primary text as the readable label.
 
 **Navigation** — grouped sidebar links in `sidebar-muted`, 12.5px medium, 16px
-icons. Active row: `sidebar-active`, white label, lime icon, 2px inset lime
+icons. Active row: `sidebar-active`, white label, gold icon, 2px inset gold
 rail, `aria-current="page"`. Group labels are 11px uppercase `sidebar-group`.
 Workspace switcher and account block sit at the top and bottom of the rail.
 

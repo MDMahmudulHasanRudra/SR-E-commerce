@@ -12,8 +12,8 @@ import { fileURLToPath } from "node:url";
 const outDir = join(dirname(fileURLToPath(import.meta.url)), "..", "public", "icons");
 mkdirSync(outDir, { recursive: true });
 
-const BRAND = [0x1d, 0x5d, 0x45];
-const LIME = [0xd8, 0xf3, 0x6b];
+const BRAND = [0x1e, 0x3a, 0x8a];
+const LIME = [0xe9, 0xc4, 0x6a];
 
 const crcTable = Array.from({ length: 256 }, (_, n) => {
   let c = n;

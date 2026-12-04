@@ -49,6 +49,12 @@ export default function LoginPage() {
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[1.06fr_1fr]">
       <section className="relative hidden flex-col justify-between overflow-hidden bg-sidebar px-10 py-9 text-sidebar-fg lg:flex xl:px-14">
+        {/* ambient gold — the same stored-value material as the gift card face */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-28 -top-36 h-[420px] w-[420px] rounded-full opacity-50 blur-3xl"
+          style={{ background: "radial-gradient(circle, rgba(233,196,106,0.32) 0%, rgba(233,196,106,0) 70%)" }}
+        />
         <div className="relative flex items-center gap-3">
           <span className="flex h-10 w-10 items-center justify-center rounded-[11px] bg-lime text-lime-ink">
             <Icon name="logo" size={21} />

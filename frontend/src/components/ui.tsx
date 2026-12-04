@@ -156,7 +156,7 @@ export function Card({ className, children, ...props }: React.HTMLAttributes<HTM
   return (
     <div
       className={cn(
-        "rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(23,25,20,0.04)]",
+        "rounded-xl border border-line bg-surface shadow-[0_1px_2px_rgba(15,23,42,0.04),0_2px_8px_rgba(15,23,42,0.03)]",
         className,
       )}
       {...props}
@@ -247,7 +247,7 @@ export function StatCard({
 }) {
   const positive = (delta ?? 0) >= 0;
   const content = (
-    <Card className="group h-full transition-shadow hover:shadow-[0_3px_14px_rgba(23,25,20,0.07)]">
+    <Card className="group h-full transition-shadow hover:shadow-[0_4px_18px_rgba(15,23,42,0.09)]">
       <div className="flex items-start justify-between gap-3 p-5 pb-3">
         <div className="min-w-0">
           <p className="text-[12px] font-medium text-muted">{label}</p>
