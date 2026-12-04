@@ -22,7 +22,7 @@ const navigation: NavGroup[] = [
     items: [
       { href: "/products", label: "Products", icon: "box" },
       { href: "/categories", label: "Categories", icon: "folder" },
-      { href: "/brands", label: "Brands", icon: "award" },
+      { href: "/brands", label: "Brands", icon: "gem" },
       { href: "/inventory", label: "Inventory", icon: "warehouse" },
     ],
   },
@@ -40,8 +40,8 @@ const navigation: NavGroup[] = [
     label: "Operations",
     items: [
       { href: "/purchasing", label: "Purchasing", icon: "truck" },
-      { href: "/ledger", label: "Ledger", icon: "layers" },
-      { href: "/employees", label: "Employees", icon: "users" },
+      { href: "/ledger", label: "Ledger", icon: "book" },
+      { href: "/employees", label: "Employees", icon: "briefcase" },
       { href: "/finance", label: "Finance", icon: "wallet" },
       { href: "/reports", label: "Reports", icon: "chart" },
     ],
@@ -83,7 +83,7 @@ function sectionFor(pathname: string): string {
     pathname.startsWith("/inventory")
   )
     return "Catalog";
-  if (pathname.startsWith("/orders") || pathname.startsWith("/memos") || pathname.startsWith("/customers") || pathname.startsWith("/offers"))
+  if (pathname.startsWith("/orders") || pathname.startsWith("/memos") || pathname.startsWith("/customers") || pathname.startsWith("/offers") || pathname.startsWith("/gift-cards"))
     return "Sales";
   if (
     pathname.startsWith("/purchasing") ||

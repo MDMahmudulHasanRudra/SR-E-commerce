@@ -53,7 +53,10 @@ export type IconName =
   | "folder"
   | "award"
   | "bell"
-  | "gift";
+  | "gift"
+  | "book"
+  | "briefcase"
+  | "gem";
 
 const paths: Record<IconName, React.ReactNode> = {
   logo: (
@@ -301,6 +304,30 @@ const paths: Record<IconName, React.ReactNode> = {
       <rect x="3" y="8.5" width="18" height="4" rx="1" />
       <path d="M5 12.5V21h14v-8.5M12 8.5V21" />
       <path d="M12 8.5C10.8 5.6 7 4.5 7 6.6c0 1.6 2.4 1.9 5 1.9Zm0 0c1.2-2.9 5-4 5-1.9 0 1.6-2.4 1.9-5 1.9Z" />
+    </>
+  ),
+  /* Bound ledger: the accounting book, kept distinct from the receipt used by Memos. */
+  book: (
+    <>
+      <path d="M4 4.5A1.5 1.5 0 0 1 5.5 3H19v18H5.5A1.5 1.5 0 0 1 4 19.5Z" />
+      <path d="M7.5 3v18" />
+      <path d="M11 8h5M11 12h4" />
+    </>
+  ),
+  /* Briefcase: a person's post, so Employees never shares the Customers glyph. */
+  briefcase: (
+    <>
+      <rect x="2.5" y="7" width="19" height="13" rx="2" />
+      <path d="M8.5 7V5.5a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2V7" />
+      <path d="M2.5 12.5h19" />
+    </>
+  ),
+  /* Cut gem: brand marks and directories, distinct from the award rosette. */
+  gem: (
+    <>
+      <path d="M6 3h12l4 6-10 12L2 9Z" />
+      <path d="M2 9h20" />
+      <path d="M9.5 3 7.5 9l4.5 12 4.5-12-2-6" />
     </>
   ),
 };
