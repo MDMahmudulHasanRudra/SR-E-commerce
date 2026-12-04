@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
-import { api } from "@/lib/api";
+import { api, type Paged } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
-import type { CustomerDetail } from "@/lib/types";
+import type { CustomerDetail, PriceListEntry, StockRow } from "@/lib/types";
 import { currency, date, dateTime, number, relative } from "@/lib/format";
 import { customerToForm, CustomerForm, customerPayload, type CustomerFormValue } from "@/components/CustomerForm";
 import { NewOrderModal } from "@/components/NewOrderModal";
@@ -63,7 +63,14 @@ export default function CustomerDetailPage() {
   const router = useRouter();
   const { push } = useToast();
   const { data, loading, error, reload, setData } = useApi<CustomerDetail>(`/api/v1/customers/${params.id}`);
+  const priceList = useApi<PriceListEntry[]>(`/api/v1/price-lists?customerId=${params.id}`);
+  const stock = useApi<Paged<StockRow>>("/api/v1/inventory/stock?pageSize=300");
   const [tab, setTab] = useState("overview");
+
+  const [priceOpen, setPriceOpen] = useState(false);
+  const [priceForm, setPriceForm] = useState({ variantId: "", price: "", note: "" });
+  const [priceBusy, setPriceBusy] = useState(false);
+  const [priceToDelete, setPriceToDelete] = useState<string | null>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [form, setForm] = useState<CustomerFormValue | null>(null);
@@ -224,6 +231,56 @@ export default function CustomerDetailPage() {
       push({ tone: "error", title: "Could not delete customer", description: errorMessage(cause) });
       setDeleteBusy(false);
       setDeleteOpen(false);
+    }
+  }
+
+  async function addPrice() {
+    if (!data) return;
+    const price = Number(priceForm.price);
+    if (!priceForm.variantId) {
+      push({ tone: "error", title: "Choose a variant" });
+      return;
+    }
+    if (!Number.isFinite(price) || price < 0) {
+      push({ tone: "error", title: "Enter a valid price" });
+      return;
+    }
+    setPriceBusy(true);
+    try {
+      await api("/api/v1/price-lists", {
+        method: "POST",
+        body: {
+          customerId: data.id,
+          tag: null,
+          variantId: priceForm.variantId,
+          price,
+          isActive: true,
+          note: priceForm.note.trim() || null,
+        },
+      });
+      await priceList.reload();
+      push({ title: "Customer price added", description: "It now overrides the list price for this customer." });
+      setPriceOpen(false);
+      setPriceForm({ variantId: "", price: "", note: "" });
+    } catch (cause) {
+      push({ tone: "error", title: "Could not add price", description: errorMessage(cause) });
+    } finally {
+      setPriceBusy(false);
+    }
+  }
+
+  async function deletePrice() {
+    if (!priceToDelete) return;
+    setPriceBusy(true);
+    try {
+      await api(`/api/v1/price-lists/${priceToDelete}`, { method: "DELETE" });
+      await priceList.reload();
+      push({ title: "Customer price removed" });
+      setPriceToDelete(null);
+    } catch (cause) {
+      push({ tone: "error", title: "Could not remove price", description: errorMessage(cause) });
+    } finally {
+      setPriceBusy(false);
     }
   }
 
@@ -497,6 +554,54 @@ export default function CustomerDetailPage() {
           </Card>
 
           <Card>
+            <CardHeader
+              title="Price list"
+              description="Negotiated prices that override the list price for this customer."
+              action={
+                <Button variant="secondary" size="sm" icon="plus" onClick={() => setPriceOpen(true)}>
+                  Add price
+                </Button>
+              }
+            />
+            <div className="divide-y divide-line-faint">
+              {priceList.loading ? (
+                <p className="px-5 py-6 text-[12px] text-muted">Loading prices…</p>
+              ) : (priceList.data?.length ?? 0) === 0 ? (
+                <div className="px-5 py-8 text-center text-[12px] text-muted">
+                  No customer-specific prices yet.
+                </div>
+              ) : (
+                (priceList.data ?? []).map((entry) => (
+                  <div key={entry.id} className="flex items-start justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-medium text-ink">{entry.productName}</p>
+                      <p className="mt-0.5 font-mono text-[11px] text-muted">
+                        {entry.sku} · {entry.variantName}
+                      </p>
+                      <p className="num mt-1 text-[12px] text-ink-soft">
+                        {currency(entry.price)}
+                        {entry.listPrice > entry.price && (
+                          <span className="ml-1.5 text-muted line-through">{currency(entry.listPrice)}</span>
+                        )}
+                        {entry.note && <span className="ml-1.5 text-muted">· {entry.note}</span>}
+                      </p>
+                      {!entry.isActive && <Badge tone="zinc">Inactive</Badge>}
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Remove customer price"
+                      onClick={() => setPriceToDelete(entry.id)}
+                      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-rose-50 hover:text-rose-700"
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+
+          <Card>
             <CardHeader title="Workspace safety" />
             <CardBody className="space-y-2 text-[12px] leading-relaxed text-muted">
               <p className="flex items-start gap-2">
@@ -653,6 +758,68 @@ export default function CustomerDetailPage() {
           </Field>
         </div>
       </Modal>
+
+      <Modal
+        open={priceOpen}
+        onClose={() => setPriceOpen(false)}
+        title="Add customer price"
+        description="The stored price becomes the base price for this customer on quotes and orders."
+        size="lg"
+        footer={
+          <>
+            <Button variant="secondary" size="sm" onClick={() => setPriceOpen(false)} disabled={priceBusy}>
+              Cancel
+            </Button>
+            <Button variant="primary" size="sm" icon="tag" loading={priceBusy} onClick={() => void addPrice()}>
+              Add price
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-3">
+          <Field label="Variant" required hint="Only one price per variant and customer is allowed.">
+            <Select
+              value={priceForm.variantId}
+              onChange={(event) => setPriceForm({ ...priceForm, variantId: event.target.value })}
+            >
+              <option value="">Choose a variant</option>
+              {(stock.data?.items ?? []).map((row) => (
+                <option key={row.variantId} value={row.variantId}>
+                  {row.productName} · {row.variantName} · {row.sku}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Price" required>
+              <Input
+                type="number"
+                min="0"
+                step="0.01"
+                value={priceForm.price}
+                onChange={(event) => setPriceForm({ ...priceForm, price: event.target.value })}
+              />
+            </Field>
+            <Field label="Note">
+              <Input
+                value={priceForm.note}
+                onChange={(event) => setPriceForm({ ...priceForm, note: event.target.value })}
+                placeholder="Negotiated rate"
+              />
+            </Field>
+          </div>
+        </div>
+      </Modal>
+
+      <ConfirmModal
+        open={Boolean(priceToDelete)}
+        onClose={() => setPriceToDelete(null)}
+        onConfirm={() => void deletePrice()}
+        title="Remove this customer price?"
+        description="Quotes and new orders fall back to the normal list price."
+        confirmLabel="Remove price"
+        loading={priceBusy}
+      />
 
       <ConfirmModal
         open={Boolean(addressToDelete)}

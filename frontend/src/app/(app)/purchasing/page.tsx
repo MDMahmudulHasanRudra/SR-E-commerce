@@ -1321,8 +1321,8 @@ export default function PurchasingPage() {
             </Field>
           </div>
           <div className="rounded-lg border border-dashed border-line-strong bg-surface-hover px-3 py-2.5 text-[12px] leading-relaxed text-muted">
-            Quantity per line is the greater of the reorder quantity and the shortfall below the reorder point. If a
-            draft reorder already exists, cancel it before building another.
+            Quantity per line is the greater of the reorder quantity and the shortfall below the reorder point.
+            Variants that already appear on an open purchase order are skipped.
           </div>
         </div>
       </Modal>

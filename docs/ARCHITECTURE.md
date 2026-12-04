@@ -56,9 +56,12 @@ records. Domain exceptions (`DomainException`) carry a stable error code.
 
 - `Persistence/CommerceDbContext` — EF Core model, global query filters and
   automatic tenant/workspace stamping.
-- `Migrations/` — the PostgreSQL `InitialCreate` migration.
+- `Migrations/` — the PostgreSQL migrations, including notifications, media
+  assets and price-list entries.
 - `Services/` — application services per module. All money arithmetic and
   effective-price calculation lives here, never in the client.
+- `Options/` — configuration objects such as `MediaOptions`
+  (`Media:RootPath`, `Media:RequestPath`, `Media:MaxBytes`).
 - `Security/` — PBKDF2-SHA256 password hashing, HMAC helpers, role permissions.
 - `Integrations/` — provisioning, API keys, host read APIs, outbox dispatch.
 - `Seeding/DemoDataSeeder` — development demo data.
@@ -120,15 +123,33 @@ ASP.NET Core
 If the access token expires, the client calls `POST /api/v1/auth/refresh` once,
 stores the rotated refresh token, and replays the original request.
 
+## Media and notifications
+
+- Uploads are written to `Media:RootPath` (default: `App_Data/media` in the API
+  working directory) and served back unauthenticated from `Media:RequestPath`
+  (`/media`) by a static-file middleware mounted at startup. `MediaAsset` rows
+  keep the tenant/workspace, original file name, public URL, content type, size
+  and alt text; the stored file name is a generated GUID so uploads are
+  collision-free and unguessable by original name.
+- `NotificationService` keeps a per-user inbox. Workspace signals (low stock,
+  pending/unpaid orders, webhook failures) are recomputed on
+  `POST /notifications/refresh` and deduplicated with a per-day `DedupeKey`,
+  so polling never creates duplicates. Business flows call
+  `NotifyWorkspaceAsync` to fan one notification out to every active member.
+- The dashboard shell polls `GET /notifications/unread-count` once a minute and
+  loads the feed when the bell opens (`components/NotificationBell.tsx`).
+
 ## Money and numeric rules
 
 - Money columns are `decimal(18,2)`.
 - All totals, discounts, tax and effective prices are calculated server-side.
 - Clients may send prices when creating catalog records (list/cost prices), but
   order pricing is re-read from persisted variants and offers.
-- Effective unit price = best live offer applicable to the product/category at
-  the requested quantity. The lower of list price and offer price wins; prices
-  never go below zero.
+- Effective unit price = the customer price list, then the customer's tag price
+  list, then the variant list price, reduced by the best live offer applicable
+  to the product/category at the requested quantity. The lower of base price and
+  offer price wins; prices never go below zero. The order line stores the base
+  price in `UnitPrice` and the offer discount in `DiscountAmount`.
 - Tax rates are stored as percentages (for example `10` means 10%).
 - One currency per workspace. There is no FX conversion.
 

@@ -171,16 +171,17 @@ export function NotificationBell() {
                       <span
                         className={cn(
                           "mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg",
-                          item.kind === "low-stock"
+                          item.kind === "warning"
                             ? "bg-amber-50 text-amber-700"
-                            : item.kind === "order"
-                              ? "bg-sky-50 text-sky-700"
-                              : "bg-brand-soft text-brand",
+                            : item.kind === "error"
+                              ? "bg-rose-50 text-rose-700"
+                              : "bg-sky-50 text-sky-700",
                         )}
                       >
                         <Icon
-                          name={item.kind === "low-stock" ? "alert" : item.kind === "order" ? "orders" : "sparkle"}
+                          name={item.kind === "info" ? "orders" : "alert"}
                           size={14}
+                          className={item.kind === "error" ? "text-rose-700" : undefined}
                         />
                       </span>
                       <span className="min-w-0 flex-1">

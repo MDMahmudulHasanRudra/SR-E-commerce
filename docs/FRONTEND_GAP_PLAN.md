@@ -75,7 +75,7 @@ frontend/src/
 
 ---
 
-## 4. Status (2026-11-28)
+## 4. Status (2026-12-04)
 
 Every item in §1 and §2 is implemented and the previously planned endpoints
 now ship:
@@ -86,5 +86,17 @@ now ship:
 | GET | `/api/v1/products/{id}/price-history` | Variant price changes on product detail |
 | POST | `/api/v1/settings/workspaces` | Branch + membership + default `MAIN` warehouse |
 | POST | `/api/v1/auth/change-password` | Verifies current password, revokes refresh tokens |
+
+### Recently wired (2026-12-04)
+
+| Feature | Endpoints | Frontend |
+| --- | --- | --- |
+| In-app notifications | `GET/POST /api/v1/notifications*` | `components/NotificationBell.tsx` mounted in `AppShell.tsx` (unread badge, feed, read/mark-all-read, refresh) |
+| Range-aware dashboard | `GET /api/v1/dashboard?from=&to=` | `app/(app)/dashboard/page.tsx` (7/30/90 presets, period-comparison panel, sales-by-category donut) |
+| Bulk actions | `POST /products/bulk`, `POST /orders/bulk`, `POST /customers/bulk` | Row selection + action toolbar on `/products`, `/orders`, `/customers` |
+| Server-side CSV export | `GET /orders/export`, `GET /customers/export`, `GET /payments/export`, `GET /products/export` | Export buttons on `/orders` and `/customers` (products already had one) |
+| Reorder draft | `POST /api/v1/purchase-orders/reorder-draft` | **Reorder draft** action + modal on `/purchasing` |
+| Customer price lists | `GET/POST/PUT/DELETE /api/v1/price-lists` | Price-list card + add/remove modal on `/customers/[id]` |
+| Product image upload | `POST/GET/DELETE /api/v1/media` | **Upload** button in `ProductForm.tsx` (multipart → stored URL) |
 
 Remaining deliberate gaps are listed in `BUSINESS_MODULES.md` § Deliberate gaps.

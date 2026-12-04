@@ -7,19 +7,25 @@ later Get Assist connection.
 
 ## What is included
 
-- **Catalog** — products, variants, categories, brands, image URLs, CSV
-  import/export.
+- **Catalog** — products, variants, categories, brands, image URLs, product
+  image upload to workspace storage, CSV import/export and bulk
+  activate/archive/delete.
 - **Inventory** — warehouses, stock on hand/reserved, adjustments, transfers,
   movement history and low-stock views.
 - **Orders** — server-side pricing, stock reservation, status workflow,
-  invoices, returns and refunds.
-- **Customers** — addresses, tags, notes, duplicate detection and external
-  mapping.
-- **Pricing** — offers, coupons and effective-price quotes.
-- **Purchasing** — suppliers, purchase orders, goods receipts and supplier
-  payments.
-- **Finance** — payments, refunds, expenses and summaries.
-- **Reports** — dashboard, sales, product, stock and customer reports, CSV
+  invoices, returns and refunds, bulk confirm/cancel and CSV export.
+- **Customers** — addresses, tags, notes, duplicate detection, external
+  mapping, per-customer price lists, bulk delete and CSV export.
+- **Pricing** — offers, coupons, customer/tag price lists and effective-price
+  quotes.
+- **Purchasing** — suppliers, purchase orders, goods receipts, supplier
+  payments and one-click reorder drafts from low stock.
+- **Finance** — payments, refunds, expenses and summaries, plus payment CSV
+  export.
+- **Notifications** — per-user in-app inbox for low stock and order events,
+  with unread counts, read/mark-all-read and deduplication.
+- **Reports** — dashboard with date ranges, previous-period comparison and
+  sales-by-category, plus sales, product, stock and customer reports and CSV
   export.
 - **Settings** — company, team/roles, tax rates and audit log.
 - **Integration foundation** — HMAC provisioning, scoped revocable API keys,
@@ -29,7 +35,8 @@ later Get Assist connection.
   checks and EF global query filters.
 - **Dashboard UI** — Next.js app for every module above, plus tenant
   registration, category/brand CRUD, printable invoices, a ⌘K command palette,
-  theme/density settings and an embedded (host) mode.
+  theme/density settings, an in-app notification bell and an embedded (host)
+  mode.
 
 Signing in from Get Assist works through a signed, single-use host launch (a
 person links their Commerce account once). OIDC SSO and Get Assist-hosted
@@ -102,7 +109,10 @@ Windows to avoid locked build outputs.
 Covered scenarios include tenant isolation, membership enforcement, provisioning
 idempotency, read scopes, disable/reconnect/revoke, outbox retry without
 duplicates, host outage resilience, username login, password change, branch
-creation, reorder thresholds, price history and the SSO `501` stub.
+creation, reorder thresholds, price history, the SSO `501` stub, notification
+deduplication/read state, customer and tag price lists, reorder drafts, media
+upload/serve/delete, bulk product/customer/order actions, server-side CSV
+exports and the range-aware dashboard.
 
 ## Project layout
 
@@ -150,13 +160,16 @@ docker-compose.yml
 
 - No payment gateway, shipping carrier, email/SMS or tax engine.
 - One currency per workspace; no FX conversion.
-- No file upload service (product images are URLs).
 - No hard-delete/subject-access workflow.
 - The outbox dispatcher is not safe to run in multiple API replicas without a
   leader lock.
-- Product images are URL-only and there is no media library.
-- Reorder thresholds inform low-stock views but do not generate purchase
-  orders automatically.
+- Product images can be uploaded to the API's media root or referenced by URL;
+  there is no CDN or image transformation pipeline.
+- Reorder drafts are generated on demand from low stock (variants already on an
+  open purchase order are skipped); there is no scheduled run and no default
+  supplier per product.
+- Price lists override the list price per customer or customer tag, but offers
+  still stack on top of them.
 
 ## License
 

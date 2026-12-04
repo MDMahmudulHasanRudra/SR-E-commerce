@@ -217,6 +217,10 @@ token for the account, so other sessions end when their access token expires.
 | DELETE | `/api/v1/products/{id}` | Manager |
 | GET | `/api/v1/products/export` | Member |
 | POST | `/api/v1/products/import` | Manager |
+| POST | `/api/v1/products/bulk` | Manager |
+| GET | `/api/v1/media` | Member |
+| POST | `/api/v1/media` | Manager |
+| DELETE | `/api/v1/media/{id}` | Manager |
 | GET/POST | `/api/v1/categories` | Member / Manager |
 | PUT/DELETE | `/api/v1/categories/{id}` | Manager |
 | GET/POST | `/api/v1/brands` | Member / Manager |
@@ -256,6 +260,34 @@ Product list filters: `search`, `categoryId`, `brandId`, `status`, `lowStock`,
 ```
 
 CSV import accepts `text/csv`, `text/plain`, or a multipart form body.
+
+Bulk products:
+
+```json
+{ "ids": ["…", "…"], "action": "archive" }
+```
+
+`action` is `activate`, `archive` or `delete`; the response is
+`{ "affected": 2, "errors": [] }`.
+
+Media upload is a `multipart/form-data` POST with a `file` field (png, jpg,
+jpeg, webp, gif, avif) and an optional `altText` field. It returns `201` with:
+
+```json
+{
+  "id": "…",
+  "fileName": "lamp-front.png",
+  "url": "/media/9f2c1a4b7d0e4f6a8b1c2d3e4f5a6b7c.png",
+  "contentType": "image/png",
+  "sizeBytes": 183422,
+  "altText": "Aurora Desk Lamp",
+  "createdAtUtc": "2026-11-28T09:20:00Z"
+}
+```
+
+Files are served unauthenticated from `{url}` under the API host, are limited
+to `Media:MaxBytes` (8 MB by default), and are removed by
+`DELETE /api/v1/media/{id}`.
 
 `GET /api/v1/products/{id}/price-history` returns up to 200 variant price
 changes, newest first, recorded automatically when `PUT /api/v1/products/{id}`
@@ -324,6 +356,8 @@ variant has never been stocked in that warehouse):
 | --- | --- | --- |
 | GET | `/api/v1/customers` | Member |
 | GET | `/api/v1/customers/duplicates` | Member |
+| GET | `/api/v1/customers/export` | Member |
+| POST | `/api/v1/customers/bulk` | Manager |
 | GET | `/api/v1/customers/{id}` | Member |
 | POST | `/api/v1/customers` | Staff |
 | PUT | `/api/v1/customers/{id}` | Staff |
@@ -333,13 +367,18 @@ variant has never been stocked in that warehouse):
 | POST | `/api/v1/customers/{id}/link-external` | Manager |
 | DELETE | `/api/v1/customers/{id}/link-external` | Manager |
 
-List filters: `search`, `tag`, `isBusiness`, `page`, `pageSize`.
+List and export filters: `search`, `tag`, `isBusiness`, `page`, `pageSize`
+(`page`/`pageSize` are ignored by the export).
+
+Bulk body: `{ "ids": ["…"], "action": "delete" }` → `{ "affected": 1, "errors": [] }`.
 
 ### Orders
 
 | Method | Path | Auth |
 | --- | --- | --- |
 | GET | `/api/v1/orders` | Member |
+| GET | `/api/v1/orders/export` | Member |
+| POST | `/api/v1/orders/bulk` | Staff |
 | GET | `/api/v1/orders/{id}` | Member |
 | POST | `/api/v1/orders` | Staff |
 | POST | `/api/v1/orders/{id}/status` | Staff |
@@ -347,8 +386,12 @@ List filters: `search`, `tag`, `isBusiness`, `page`, `pageSize`.
 | POST | `/api/v1/orders/{id}/returns` | Staff |
 | POST | `/api/v1/orders/{id}/returns/{returnId}/process` | Manager |
 
-List filters: `search`, `status`, `paymentStatus`, `customerId`, `from`, `to`,
-`page`, `pageSize`.
+List and export filters: `search`, `status`, `paymentStatus`, `customerId`,
+`from`, `to`, `page`, `pageSize` (`page`/`pageSize` are ignored by the export).
+
+Bulk body: `{ "ids": ["…"], "action": "confirm" }` where `action` is `confirm`
+or `cancel` → `{ "affected": 1, "errors": ["Order is already shipped."] }`.
+Ids that cannot transition are reported in `errors` while the rest are applied.
 
 Create:
 
@@ -395,12 +438,36 @@ Process return:
 | POST | `/api/v1/pricing/coupons` | Manager |
 | PUT/DELETE | `/api/v1/pricing/coupons/{id}` | Manager |
 | POST | `/api/v1/pricing/quote` | Member |
+| GET | `/api/v1/price-lists` | Member |
+| POST | `/api/v1/price-lists` | Manager |
+| PUT/DELETE | `/api/v1/price-lists/{id}` | Manager |
 
-Quote:
+Quote (`customerId` optional):
 
 ```json
-{ "variantId": "…", "quantity": 3, "couponCode": "WELCOME10" }
+{ "variantId": "…", "quantity": 3, "couponCode": "WELCOME10", "customerId": "…" }
 ```
+
+The `quote` object also carries `priceListName` (`"Customer price"`,
+`"Tag: vip"`, or `null`) when a price list supplies the base price.
+
+Price list filters: `customerId` (leave empty to list tag-based entries too).
+
+Create/update price list entry:
+
+```json
+{
+  "customerId": "…",
+  "tag": null,
+  "variantId": "…",
+  "price": 48.0,
+  "isActive": true,
+  "note": "Negotiated rate"
+}
+```
+
+Exactly one of `customerId` or `tag` must be set, and only one entry may exist
+per target plus variant (`409` on a duplicate).
 
 ### Purchasing
 
@@ -411,12 +478,27 @@ Quote:
 | GET | `/api/v1/purchase-orders` | Member |
 | GET | `/api/v1/purchase-orders/{id}` | Member |
 | POST | `/api/v1/purchase-orders` | Manager |
+| POST | `/api/v1/purchase-orders/reorder-draft` | Manager |
 | POST | `/api/v1/purchase-orders/{id}/order` | Manager |
 | POST | `/api/v1/purchase-orders/{id}/receive` | Manager |
 | POST | `/api/v1/purchase-orders/{id}/cancel` | Manager |
 | GET/POST | `/api/v1/supplier-payments` | Member / Manager |
 
 PO list filters: `status`, `search`, `page`, `pageSize`.
+
+Reorder draft body:
+
+```json
+{ "supplierId": "…", "warehouseId": null }
+```
+
+`warehouseId` may be `null` to consider every warehouse. The response is
+`201 Created` with `{ "purchaseOrder": { … }, "lineCount": 3, "skipped": 1 }`
+for the generated `Draft` purchase order. Variants that already appear on an
+open (`Draft`/`Ordered`/`PartiallyReceived`) purchase order are skipped and
+counted in `skipped`; if nothing remains the call returns `409`. A request with
+no low-stock variants, or without an active supplier, returns `404`/`400`
+accordingly.
 
 Receive:
 
@@ -433,6 +515,7 @@ Receive:
 | Method | Path | Auth |
 | --- | --- | --- |
 | GET | `/api/v1/payments` | Member |
+| GET | `/api/v1/payments/export` | Member |
 | POST | `/api/v1/payments` | Staff |
 | GET | `/api/v1/refunds` | Member |
 | POST | `/api/v1/refunds` | Manager |
@@ -440,6 +523,8 @@ Receive:
 | POST | `/api/v1/expenses` | Manager |
 | DELETE | `/api/v1/expenses/{id}` | Manager |
 | GET | `/api/v1/finance/summary` | Member |
+
+Payment list and export filters: `search`, `method`, `from`, `to`.
 
 Payment:
 
@@ -464,9 +549,73 @@ Payment:
 | GET | `/api/v1/reports/stock` | Member |
 | GET | `/api/v1/reports/customers` | Member |
 | GET | `/api/v1/reports/export` | Member |
+| GET | `/api/v1/payments/export` | Member |
+| GET | `/api/v1/orders/export` | Member |
+| GET | `/api/v1/customers/export` | Member |
+| GET | `/api/v1/products/export` | Member |
 
 Query parameters: `from`, `to`, `take` (products), `lowStock` (stock), and
-`type=sales|products|stock|customers` (export).
+`type=sales|products|stock|customers` (export). The dashboard accepts `from`
+and `to` (ISO dates, at most 400 days apart) and returns the resolved range,
+the previous period of equal length and per-period totals:
+
+```json
+{
+  "rangeFrom": "2026-11-01T00:00:00Z",
+  "rangeTo": "2026-12-01T00:00:00Z",
+  "previousFrom": "2026-10-02T00:00:00Z",
+  "previousTo": "2026-11-01T00:00:00Z",
+  "revenueInRange": 12480.0,
+  "revenuePreviousRange": 11030.0,
+  "ordersInRange": 64,
+  "ordersPreviousRange": 58,
+  "averageOrderValueInRange": 195.0,
+  "averageOrderValuePreviousRange": 190.17,
+  "salesByCategory": [
+    { "category": "Lighting", "revenue": 4200.0, "units": 88, "share": 0.336 }
+  ]
+}
+```
+
+An inverted or oversized range returns `400 VALIDATION_ERROR`.
+
+### Notifications
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| GET | `/api/v1/notifications` | Member |
+| GET | `/api/v1/notifications/unread-count` | Member |
+| POST | `/api/v1/notifications/refresh` | Member |
+| POST | `/api/v1/notifications/{id}/read` | Member |
+| POST | `/api/v1/notifications/read-all` | Member |
+
+List filters: `unreadOnly`, `take` (clamped to 100).
+
+```json
+{
+  "unreadCount": 2,
+  "items": [
+    {
+      "id": "…",
+      "kind": "warning",
+      "title": "3 variant(s) at or below the reorder point",
+      "body": "Create a draft purchase order from the low-stock list in Purchasing.",
+      "link": "/purchasing",
+      "isRead": false,
+      "createdAtUtc": "2026-11-28T09:30:00Z",
+      "readAtUtc": null
+    }
+  ]
+}
+```
+
+`kind` is `info`, `warning` or `error`. Workspace signals (low stock,
+pending orders, unpaid orders, webhook failures) are regenerated by `refresh`
+and deduplicated per user per day; business flows such as a new order fan out
+one notification per workspace member.
+
+`POST /refresh` returns `{ "created": 1 }` and is safe to poll: alerts are
+deduplicated per user per day. `POST /read-all` returns `{ "updated": 2 }`.
 
 ### Settings
 

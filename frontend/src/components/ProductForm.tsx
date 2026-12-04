@@ -120,6 +120,9 @@ export function ProductForm({
   const [seoDescription, setSeoDescription] = useState(initial?.seoDescription ?? "");
   const [imageList, setImageList] = useState<string[]>(initial?.images ?? []);
   const [newImageUrl, setNewImageUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [variants, setVariants] = useState<VariantDraft[]>(() =>
     initial && initial.variants.length > 0
       ? initial.variants.map((v) => ({
@@ -180,6 +183,28 @@ export function ProductForm({
       setImageList((prev) => [...prev, trimmed]);
     }
     setNewImageUrl("");
+  }
+
+  async function uploadImage(file: File) {
+    setUploadError(null);
+    if (!file.type.startsWith("image/")) {
+      setUploadError("Choose a PNG, JPEG, WebP, GIF or AVIF image.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.append("file", file);
+      const altText = name.trim() || file.name.replace(/\.[^.]+$/, "");
+      form.append("altText", altText);
+      const asset = await api<MediaAsset>("/api/v1/media", { method: "POST", body: form });
+      setImageList((prev) => (prev.includes(asset.url) ? prev : [...prev, asset.url]));
+    } catch (cause) {
+      setUploadError(cause instanceof Error ? cause.message : "Upload failed. Try a smaller image.");
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
   }
 
   function moveImage(index: number, delta: -1 | 1) {
@@ -498,8 +523,21 @@ export function ProductForm({
         </Card>
 
         <Card>
-          <CardHeader title="Media & SEO" description="Add image URLs with live preview, plus search metadata." />
+          <CardHeader
+            title="Media & SEO"
+            description="Upload images to workspace storage or paste a CDN URL, then arrange them."
+          />
           <CardBody className="space-y-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif,image/avif"
+              className="hidden"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void uploadImage(file);
+              }}
+            />
             <div className="flex flex-wrap gap-2">
               <div className="min-w-0 flex-1">
                 <Input
@@ -516,9 +554,23 @@ export function ProductForm({
                 />
               </div>
               <Button type="button" variant="secondary" icon="plus" onClick={addImage}>
-                Add image
+                Add URL
+              </Button>
+              <Button
+                type="button"
+                variant="secondary"
+                icon="upload"
+                loading={uploading}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Upload
               </Button>
             </div>
+            {uploadError && (
+              <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] leading-relaxed text-rose-700">
+                {uploadError}
+              </p>
+            )}
 
             {imageList.length > 0 && (
               <div className="grid gap-3 sm:grid-cols-3">

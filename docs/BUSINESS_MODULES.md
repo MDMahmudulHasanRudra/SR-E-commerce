@@ -18,6 +18,17 @@ operations are tenant- and workspace-scoped.
 - Products can be exported to CSV (`GET /api/v1/products/export`) and imported
   from a CSV body (`POST /api/v1/products/import`, Manager+). Import creates or
   updates by SKU and reports created/updated counts.
+- Product images can be uploaded to workspace storage with
+  `POST /api/v1/media` (multipart form, Manager+). The API writes the file
+  under `Media:RootPath`, stores a `MediaAsset` row (file name, URL, content
+  type, size, alt text) and serves it from `/media/...`. Uploads are validated
+  by extension (`png`, `jpg`, `jpeg`, `webp`, `gif`, `avif`) and size.
+  `GET /api/v1/media` lists recent assets and `DELETE /api/v1/media/{id}`
+  removes the file and the row. The product form uploads an image and appends
+  the returned URL to the product's image list.
+- Bulk actions (`POST /api/v1/products/bulk`, Manager+) accept `activate`,
+  `archive` or `delete` for a list of ids and return the affected count plus
+  any per-row errors. `delete` is a soft delete.
 - Product deletion is a soft delete (`IsDeleted`); the product disappears from
   normal queries and stock views.
 - Changing a variant price on update records a `PriceChange` row (old price, new
@@ -95,6 +106,19 @@ Pending ──► Confirmed ──► Processing ──► Shipped ──► Del
 
 Invalid transitions return `409 INVALID_STATE`.
 
+### Bulk actions and CSV export
+
+- `POST /api/v1/orders/bulk` (Staff+) accepts `confirm` or `cancel` for a list
+  of ids. Each id runs through the normal transition rules; ids that cannot move
+  are reported in `errors` while the rest are applied, and the response is
+  `{ affected, errors }`.
+- `GET /api/v1/orders/export` (Member) streams a CSV for the active filters
+  (search, status, payment status, customer and date range).
+- The same export pattern exists for products, customers and payments
+  (`/products/export`, `/customers/export`, `/payments/export`).
+- The dashboard and customers screens select rows and apply bulk actions or a
+  server-side export in one click.
+
 ### Invoices, returns and refunds
 
 - An invoice is generated on confirmation with a sequential invoice number and
@@ -124,6 +148,16 @@ Manager+.
   for future Get Assist mapping.
 - Customer detail includes order count, total spent, last order and order
   history.
+- Per-customer price lists: `POST /api/v1/price-lists` with a `customerId`
+  stores a negotiated price for a variant. Quotes and order creation resolve
+  the customer price first (then the customer tag price, then the list price).
+  Entries are listed with `GET /api/v1/price-lists?customerId=…` and removed
+  with `DELETE /api/v1/price-lists/{id}` (Manager+).
+- Bulk delete (`POST /api/v1/customers/bulk`, Manager+) accepts `delete` for a
+  list of ids and returns `{ affected, errors }`. Deleted customers are soft
+  deleted and disappear from lists.
+- CSV export: `GET /api/v1/customers/export` respects the active search, tag
+  and account-type filters.
 - Deletion is soft (`IsDeleted`); orders keep their denormalised customer name.
 
 Role rules: read = Member; create/update/addresses = Staff+; delete/link =
@@ -139,7 +173,13 @@ Manager+.
 - Coupons are percentage or fixed-amount codes with a minimum subtotal,
   validity window, active flag and optional redemption cap.
 - `POST /api/v1/pricing/quote` returns the effective unit price, list price,
-  offer discount and applicable coupon discount for a variant/quantity.
+  offer discount, applicable coupon discount and the price-list name (when one
+  applies) for a variant/quantity, optionally for a `customerId`.
+- Customer price lists override the list price: an entry for the exact
+  customer wins, then an entry for any of the customer's tags, then the normal
+  list price. Only one entry per (customer or tag) + variant is allowed.
+- Offers still apply on top of the price-list base price; the order line stores
+  the base price in `UnitPrice` and the offer discount in `DiscountAmount`.
 - Order creation recomputes all of this server-side.
 - Redemptions increment on order creation; a capped coupon deactivates when the
   cap is reached.
@@ -162,6 +202,15 @@ Role rules: read/quote = Member; create/update/delete = Manager+.
   `commerce.stock.changed`.
 - Supplier payments can be recorded against a supplier and optionally a
   purchase order.
+- Reorder drafts: `POST /api/v1/purchase-orders/reorder-draft` (Manager+)
+  builds one draft purchase order from every active variant whose available
+  quantity is at or below its reorder point. The caller chooses the supplier
+  (there is no product→supplier link) and may restrict to one warehouse. Line
+  quantity is the greater of the reorder quantity and the shortfall. Variants
+  that already sit on an open (`Draft`/`Ordered`/`PartiallyReceived`) purchase
+  order are skipped and counted in `skipped`; if no candidate remains the call
+  returns `409`, and with no low-stock variants at all it returns `400`. The
+  purchasing screen exposes this as **Reorder draft**.
 
 Role rules: read = Member; write = Manager+.
 
@@ -185,14 +234,41 @@ Role rules: read = Member; record payment = Staff+; refunds/expenses = Manager+.
 ## Reports and dashboard
 
 - `GET /api/v1/dashboard` — headline metrics, sales trend, recent orders,
-  low-stock items and top products for the current workspace.
+  low-stock items and top products for the current workspace. Optional
+  `from`/`to` (ISO dates) select a range of up to 400 days; the response
+  includes the resolved range, the previous period of equal length, revenue,
+  orders and average order value for both, and `salesByCategory` (revenue,
+  units and share per category). The dashboard UI offers 7/30/90-day presets
+  with a period-comparison panel and a category donut.
 - `GET /api/v1/reports/sales` — revenue/orders trend and totals.
 - `GET /api/v1/reports/products` — units sold, revenue and profit per product.
 - `GET /api/v1/reports/stock` — on-hand, reserved, available, reorder point,
   stock value and low-stock flag.
 - `GET /api/v1/reports/customers` — new customers, orders and revenue by period.
 - `GET /api/v1/reports/export?type=sales|products|stock|customers` — CSV.
+- `GET /api/v1/payments/export` — payments CSV with the same filters as
+  `GET /api/v1/payments`.
 - All report endpoints accept optional `from`/`to` dates where meaningful.
+
+## Notifications
+
+**Purpose:** a per-user in-app inbox for workspace events.
+
+- Notifications are stored per user and workspace with a dedupe key, so
+  polling never creates duplicates.
+- Alerts are generated on demand (`POST /api/v1/notifications/refresh`)
+  from workspace state — for example low stock and new orders — and new orders
+  also fan out a notification to workspace members when they are created.
+- `GET /api/v1/notifications` returns the feed and unread count; `take` is
+  clamped to 100. `GET /api/v1/notifications/unread-count` returns the badge
+  count alone.
+- `POST /api/v1/notifications/{id}/read` and `POST /api/v1/notifications/read-all`
+  mark items read; `POST /api/v1/notifications/refresh` returns how many new
+  notifications were created.
+- The dashboard shell shows a bell with the live unread count (polled once a
+  minute), a dropdown feed, per-item read and mark-all-read.
+
+Role rules: all notification endpoints require an active membership.
 
 ## Settings, team and audit
 
@@ -224,9 +300,12 @@ Admins. Provisioning is a separate HMAC-authenticated host endpoint.
 
 - No recurring invoices, subscriptions, gift cards, loyalty points or
   marketplace connectors.
-- No automated reorder purchase-order generation.
-- No multi-currency conversion or per-customer price lists.
-- No file upload service; product images are URLs.
+- Reorder drafts are on-demand only; there is no scheduled reorder run and no
+  default supplier per product.
+- Price lists are per customer or customer tag only; there is no standalone
+  tier/volume price list and no FX conversion.
+- Media uploads are stored on the API host's disk with no CDN or image
+  transformation pipeline.
 - No outbound email/SMS, payment gateway or shipping integration.
 - Integration API keys are read-only and cannot mutate orders, stock or
   payments.
