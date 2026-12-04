@@ -172,6 +172,7 @@ app.MapReportEndpoints();
 app.MapIntegrationEndpoints();
 app.MapNotificationEndpoints();
 app.MapMediaEndpoints();
+app.MapGiftCardEndpoints();
 
 await InitializeAsync(app);
 

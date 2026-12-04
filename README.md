@@ -16,18 +16,24 @@ later Get Assist connection.
   invoices, returns and refunds, bulk confirm/cancel and CSV export.
 - **Customers** — addresses, tags, notes, duplicate detection, external
   mapping, per-customer price lists, bulk delete and CSV export.
-- **Pricing** — offers, coupons, customer/tag price lists and effective-price
-  quotes.
+- **Pricing** — offers, coupons, customer/tag price lists with quantity breaks
+  and effective-price quotes.
 - **Purchasing** — suppliers, purchase orders, goods receipts, supplier
-  payments and one-click reorder drafts from low stock.
+  payments, one-click reorder drafts from low stock, scheduled auto-reorder and
+  supplier analytics with CSV export.
 - **Finance** — payments, refunds, expenses and summaries, plus payment CSV
   export.
+- **Rewards** — gift cards redeemed as a payment tender at checkout, and
+  customer loyalty points earned on confirmed orders and redeemed as a
+  discount.
 - **Notifications** — per-user in-app inbox for low stock and order events,
-  with unread counts, read/mark-all-read and deduplication.
+  with unread counts, read/mark-all-read and deduplication. Alerts can be
+  emailed through SMTP when the workspace opts in.
 - **Reports** — dashboard with date ranges, previous-period comparison and
-  sales-by-category, plus sales, product, stock and customer reports and CSV
-  export.
-- **Settings** — company, team/roles, tax rates and audit log.
+  sales-by-category, plus sales, product, stock, customer and purchasing
+  reports with CSV export.
+- **Settings** — company, team/roles, tax rates, workspace automation
+  (scheduled reorder, email toggles, loyalty rates) and audit log.
 - **Integration foundation** — HMAC provisioning, scoped revocable API keys,
   read-only host APIs, transactional outbox with signed webhooks, retries,
   dead-letter status and connection lifecycle.
@@ -35,7 +41,8 @@ later Get Assist connection.
   checks and EF global query filters.
 - **Dashboard UI** — Next.js app for every module above, plus tenant
   registration, category/brand CRUD, printable invoices, a ⌘K command palette,
-  theme/density settings, an in-app notification bell and an embedded (host)
+  theme/density settings, an in-app notification bell, gift card and price-list
+  screens, an installable PWA with an offline shell and an embedded (host)
   mode.
 
 Signing in from Get Assist works through a signed, single-use host launch (a
@@ -112,7 +119,9 @@ duplicates, host outage resilience, username login, password change, branch
 creation, reorder thresholds, price history, the SSO `501` stub, notification
 deduplication/read state, customer and tag price lists, reorder drafts, media
 upload/serve/delete, bulk product/customer/order actions, server-side CSV
-exports and the range-aware dashboard.
+exports, the range-aware dashboard, volume price tiers, gift card redemption,
+loyalty earn/redeem, scheduled auto-reorder, the email queue (send, retry and
+skip paths) and purchasing analytics.
 
 ## Project layout
 
@@ -158,18 +167,22 @@ docker-compose.yml
 
 ## Known limitations
 
-- No payment gateway, shipping carrier, email/SMS or tax engine.
+- No payment gateway, shipping carrier, SMS or tax engine. Email is supported
+  through the deployment's SMTP settings (`Email:*` in `appsettings.json`).
 - One currency per workspace; no FX conversion.
 - No hard-delete/subject-access workflow.
 - The outbox dispatcher is not safe to run in multiple API replicas without a
-  leader lock.
+  leader lock; the same applies to the email dispatcher and the automation
+  scheduler.
 - Product images can be uploaded to the API's media root or referenced by URL;
   there is no CDN or image transformation pipeline.
-- Reorder drafts are generated on demand from low stock (variants already on an
-  open purchase order are skipped); there is no scheduled run and no default
-  supplier per product.
+- Reorder drafts are generated on demand or on a schedule (variants already on
+  an open purchase order are skipped); there is no default supplier per
+  product.
 - Price lists override the list price per customer or customer tag, but offers
   still stack on top of them.
+- Gift cards are redeemed only at order creation, and loyalty points are earned
+  on confirmation (no partial refunds of points or card value yet).
 
 ## License
 

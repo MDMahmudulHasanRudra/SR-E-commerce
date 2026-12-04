@@ -359,6 +359,7 @@ variant has never been stocked in that warehouse):
 | GET | `/api/v1/customers/export` | Member |
 | POST | `/api/v1/customers/bulk` | Manager |
 | GET | `/api/v1/customers/{id}` | Member |
+| GET | `/api/v1/customers/{id}/loyalty` | Member |
 | POST | `/api/v1/customers` | Staff |
 | PUT | `/api/v1/customers/{id}` | Staff |
 | DELETE | `/api/v1/customers/{id}` | Manager |
@@ -371,6 +372,49 @@ List and export filters: `search`, `tag`, `isBusiness`, `page`, `pageSize`
 (`page`/`pageSize` are ignored by the export).
 
 Bulk body: `{ "ids": ["…"], "action": "delete" }` → `{ "affected": 1, "errors": [] }`.
+
+`GET /api/v1/customers/{id}` includes `loyaltyPoints`; the loyalty endpoint
+returns the append-only point ledger, newest first:
+
+```json
+[
+  {
+    "id": "…",
+    "points": 104,
+    "balanceAfter": 104,
+    "reason": "ORD-1013",
+    "orderId": "…",
+    "createdAtUtc": "2026-12-04T09:57:05Z"
+  }
+]
+```
+
+### Gift cards
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| GET | `/api/v1/gift-cards` | Member |
+| GET | `/api/v1/gift-cards/{id}` | Member |
+| POST | `/api/v1/gift-cards` | Manager |
+| PUT | `/api/v1/gift-cards/{id}/status` | Manager |
+
+List filters: `search` (code or note), `status` (`Active`/`Disabled`/
+`Exhausted`), `customerId`, `page`, `pageSize`.
+
+Issue:
+
+```json
+{ "initialBalance": 100.0, "customerId": null, "expiresAtUtc": null, "note": "Promotion" }
+```
+
+The response carries the generated `GC-…` code. `GET …/{id}` includes the
+movement ledger (`type` is `issue`, `redeem` or `adjust`; `amount` is signed
+and `balanceAfter` is the running balance). Status body:
+`{ "status": "Disabled" }` — `Exhausted` is derived from the balance and
+cannot be set.
+
+Cards are redeemed through `giftCardCode` on order creation (see Orders
+above); redemption records a `method: "giftcard"` payment against the order.
 
 ### Orders
 
@@ -406,9 +450,18 @@ Create:
   "shippingTotal": 5.0,
   "notes": "Leave at reception",
   "source": "standalone",
-  "externalOrderId": null
+  "externalOrderId": null,
+  "giftCardCode": "GC-4F2A-9K1Z-7QWB",
+  "loyaltyPointsToRedeem": 250
 }
 ```
+
+`giftCardCode` (optional) is validated server-side and applied as a `giftcard`
+payment for `min(balance, outstanding)`; an invalid, disabled, expired or
+customer-locked card rejects the whole request with `400`/`409`.
+`loyaltyPointsToRedeem` (optional) requires `customerId`, is capped by the
+customer's balance, and adds `points × LoyaltyPointValue` to `discountTotal`.
+Both fields default to "not used" when omitted.
 
 Status change:
 
@@ -449,7 +502,9 @@ Quote (`customerId` optional):
 ```
 
 The `quote` object also carries `priceListName` (`"Customer price"`,
-`"Tag: vip"`, or `null`) when a price list supplies the base price.
+`"Customer price · 10+"`, `"Tag: vip"`, or `null`) when a price list supplies
+the base price, together with `priceListMinQuantity` (the quantity break that
+matched, `1` when none applies).
 
 Price list filters: `customerId` (leave empty to list tag-based entries too).
 
@@ -462,12 +517,14 @@ Create/update price list entry:
   "variantId": "…",
   "price": 48.0,
   "isActive": true,
-  "note": "Negotiated rate"
+  "note": "Wholesale",
+  "minQuantity": 10
 }
 ```
 
-Exactly one of `customerId` or `tag` must be set, and only one entry may exist
-per target plus variant (`409` on a duplicate).
+Exactly one of `customerId` or `tag` must be set, `minQuantity` defaults to 1
+and must be ≥ 1, and only one entry may exist per target + variant + quantity
+break (`409` on a duplicate).
 
 ### Purchasing
 
@@ -548,6 +605,8 @@ Payment:
 | GET | `/api/v1/reports/products` | Member |
 | GET | `/api/v1/reports/stock` | Member |
 | GET | `/api/v1/reports/customers` | Member |
+| GET | `/api/v1/reports/purchasing` | Member |
+| GET | `/api/v1/reports/purchasing/export` | Member |
 | GET | `/api/v1/reports/export` | Member |
 | GET | `/api/v1/payments/export` | Member |
 | GET | `/api/v1/orders/export` | Member |
@@ -579,6 +638,50 @@ the previous period of equal length and per-period totals:
 
 An inverted or oversized range returns `400 VALIDATION_ERROR`.
 
+`GET /api/v1/reports/purchasing?from=&to=` (same 400-day cap) returns supplier
+performance and payables ageing for the range:
+
+```json
+{
+  "from": "2026-11-04T00:00:00Z",
+  "to": "2026-12-04T00:00:00Z",
+  "summary": {
+    "purchaseOrders": 6,
+    "orderedTotal": 4820.0,
+    "receivedValue": 3100.0,
+    "paidTotal": 2600.0,
+    "outstanding": 2220.0,
+    "fillRatePct": 78.5,
+    "averageLeadTimeDays": 12.4,
+    "lateDeliveries": 1
+  },
+  "suppliers": [
+    {
+      "supplierId": "…",
+      "supplierName": "Guangzhou Textiles",
+      "purchaseOrders": 3,
+      "orderedTotal": 2400.0,
+      "receivedValue": 2400.0,
+      "paidTotal": 1800.0,
+      "outstanding": 600.0,
+      "linesOrdered": 240,
+      "linesReceived": 240,
+      "fillRatePct": 100,
+      "averageLeadTimeDays": 11.2,
+      "lateDeliveries": 0
+    }
+  ],
+  "ageing": [
+    { "bucket": "Current", "count": 2, "amount": 900.0 },
+    { "bucket": "31-60", "count": 1, "amount": 400.0 },
+    { "bucket": "61-90", "count": 0, "amount": 0 },
+    { "bucket": "90+", "count": 1, "amount": 920.0 }
+  ]
+}
+```
+
+`GET /api/v1/reports/purchasing/export` returns the `suppliers` rows as CSV.
+
 ### Notifications
 
 | Method | Path | Auth |
@@ -598,6 +701,7 @@ List filters: `unreadOnly`, `take` (clamped to 100).
     {
       "id": "…",
       "kind": "warning",
+      "category": "low-stock",
       "title": "3 variant(s) at or below the reorder point",
       "body": "Create a draft purchase order from the low-stock list in Purchasing.",
       "link": "/purchasing",
@@ -609,10 +713,12 @@ List filters: `unreadOnly`, `take` (clamped to 100).
 }
 ```
 
-`kind` is `info`, `warning` or `error`. Workspace signals (low stock,
-pending orders, unpaid orders, webhook failures) are regenerated by `refresh`
-and deduplicated per user per day; business flows such as a new order fan out
-one notification per workspace member.
+`kind` is `info`, `warning` or `error` (severity); `category` is `order`,
+`low-stock`, `unpaid`, `webhook` or `general` (what the alert is about) and
+selects which email toggle applies. Workspace signals (low stock, pending
+orders, unpaid orders, webhook failures) are regenerated by `refresh` and
+deduplicated per user per day; business flows such as a new order fan out one
+notification per workspace member.
 
 `POST /refresh` returns `{ "created": 1 }` and is safe to poll: alerts are
 deduplicated per user per day. `POST /read-all` returns `{ "updated": 2 }`.
@@ -628,9 +734,41 @@ deduplicated per user per day. `POST /read-all` returns `{ "updated": 2 }`.
 | PUT | `/api/v1/settings/team/{userId}` | Admin |
 | GET/POST | `/api/v1/settings/tax-rates` | Member / Admin |
 | PUT/DELETE | `/api/v1/settings/tax-rates/{id}` | Admin |
+| GET/PUT | `/api/v1/settings/automation` | Member / Admin |
+| POST | `/api/v1/settings/email/test` | Admin |
 | GET | `/api/v1/settings/audit` | Admin |
 
 Audit query: `search`, `page`, `pageSize`.
+
+`GET/PUT /api/v1/settings/automation` reads and writes the workspace's
+scheduled-reorder, email and loyalty switches (defaults are returned until the
+form is saved once):
+
+```json
+{
+  "autoReorderEnabled": true,
+  "autoReorderSupplierId": "…",
+  "autoReorderIntervalMinutes": 60,
+  "lastAutoReorderAtUtc": null,
+  "emailNewOrders": true,
+  "emailLowStock": true,
+  "emailUnpaidOrders": true,
+  "emailWebhookFailures": false,
+  "loyaltyEnabled": true,
+  "loyaltyEarnRate": 1,
+  "loyaltyRedemptionEnabled": true,
+  "loyaltyPointValue": 0.01,
+  "emailConfigured": true,
+  "emailHost": "smtp.example.com",
+  "emailFrom": "no-reply@example.com"
+}
+```
+
+`emailConfigured`, `emailHost` and `emailFrom` are read-only and reflect the
+API host's `Email:*` configuration. The interval must be at least 5 minutes,
+and an enabled auto-reorder requires a supplier (`400` otherwise).
+`POST /api/v1/settings/email/test` queues a message to the signed-in user and
+returns `{ "configured": true, "queued": true, "to": "…", "reason": null }`.
 
 `POST /api/v1/settings/workspaces` creates a branch in the current tenant:
 

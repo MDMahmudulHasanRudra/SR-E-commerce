@@ -33,6 +33,7 @@ const navigation: NavGroup[] = [
       { href: "/memos", label: "Memos", icon: "receipt" },
       { href: "/customers", label: "Customers", icon: "users" },
       { href: "/offers", label: "Offers", icon: "tag" },
+      { href: "/gift-cards", label: "Gift cards", icon: "gift" },
     ],
   },
   {
@@ -64,6 +65,7 @@ const titles: Record<string, string> = {
   "/memos": "Memos",
   "/customers": "Customers",
   "/offers": "Offers",
+  "/gift-cards": "Gift cards",
   "/purchasing": "Purchasing",
   "/ledger": "Ledger",
   "/employees": "Employees",
@@ -122,6 +124,21 @@ export function AppShell({ children }: { children: ReactNode }) {
     setCreateOpen(false);
     setWorkspaceOpen(false);
   }, [pathname]);
+
+  // Install the offline shell in production only — a stale development service
+  // worker would keep serving old bundles while you are iterating.
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production" || !("serviceWorker" in navigator)) return;
+    const register = () => {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    };
+    if (document.readyState === "complete") {
+      register();
+      return;
+    }
+    window.addEventListener("load", register, { once: true });
+    return () => window.removeEventListener("load", register);
+  }, []);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {

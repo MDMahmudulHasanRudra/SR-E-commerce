@@ -15,6 +15,7 @@ import type {
 } from "@/lib/types";
 import { currency, date, dateTime, number } from "@/lib/format";
 import { Icon } from "@/components/icons";
+import { PurchasingAnalyticsPanel } from "@/components/PurchasingAnalyticsPanel";
 import {
   Badge,
   Button,
@@ -479,6 +480,7 @@ export default function PurchasingPage() {
               { value: "orders", label: "Purchase orders", count: orders.data?.totalCount ?? 0 },
               { value: "suppliers", label: "Suppliers", count: supplierList.length },
               { value: "payments", label: "Payments", count: payments.data?.length ?? 0 },
+              { value: "analytics", label: "Analytics" },
             ]}
           />
         </div>
@@ -703,6 +705,8 @@ export default function PurchasingPage() {
             </Table>
           )
         )}
+
+        {tab === "analytics" && <PurchasingAnalyticsPanel />}
       </Card>
 
       <Modal

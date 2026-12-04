@@ -19,7 +19,7 @@ public sealed record CustomerOrderRow(Guid Id, string OrderNumber, OrderStatus S
     string CurrencyCode, DateTime PlacedAtUtc);
 public sealed record CustomerView(Guid Id, string DisplayName, string FirstName, string LastName, string? Email,
     string? Phone, string? CompanyName, string? Notes, string? Tags, bool IsBusiness, string? ExternalSource,
-    string? ExternalId, int OrderCount, decimal TotalSpent, DateTime? LastOrderAtUtc,
+    string? ExternalId, int OrderCount, decimal TotalSpent, DateTime? LastOrderAtUtc, int LoyaltyPoints,
     IReadOnlyList<AddressView> Addresses, IReadOnlyList<CustomerOrderRow> RecentOrders, DateTime CreatedAtUtc);
 public sealed record CustomerListItem(Guid Id, string DisplayName, string? Email, string? Phone,
     string? CompanyName, bool IsBusiness, string? Tags, int OrderCount, decimal TotalSpent,
@@ -150,6 +150,7 @@ public sealed class CustomerService
 
         return new CustomerView(c.Id, c.DisplayName, c.FirstName, c.LastName, c.Email, c.Phone, c.CompanyName,
             c.Notes, c.Tags, c.IsBusiness, c.ExternalSource, c.ExternalId, s.Count, s.Total, s.Last,
+            c.LoyaltyPoints,
             addresses.Select(a => new AddressView(a.Id, a.Type, a.Line1, a.Line2, a.City, a.State, a.PostalCode, a.Country, a.IsDefault)).ToList(),
             orders.Select(o => new CustomerOrderRow(o.Id, o.OrderNumber, o.Status, o.GrandTotal, o.CurrencyCode, o.PlacedAtUtc)).ToList(),
             c.CreatedAtUtc);

@@ -33,6 +33,9 @@ public static class CustomerEndpoints
         customers.MapGet("/{id:guid}", async (Guid id, CustomerService service, CancellationToken ct) =>
             Results.Ok(await service.GetAsync(id, ct))).RequireAuthorization("Member");
 
+        customers.MapGet("/{id:guid}/loyalty", async (Guid id, LoyaltyService service, CancellationToken ct) =>
+            Results.Ok(await service.ListLedgerAsync(id, ct))).RequireAuthorization("Member");
+
         customers.MapPost("", async (CustomerInput input, CustomerService service, CancellationToken ct) =>
         {
             var customer = await service.CreateAsync(input, ct);

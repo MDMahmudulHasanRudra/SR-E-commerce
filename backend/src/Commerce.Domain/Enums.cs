@@ -172,3 +172,18 @@ public enum ReconciliationStatus
     Approved = 2,
     Rejected = 3
 }
+
+public enum EmailStatus
+{
+    Pending = 0,
+    Sent = 1,
+    Failed = 2,
+    Skipped = 3
+}
+
+public enum GiftCardStatus
+{
+    Active = 0,
+    Disabled = 1,
+    Exhausted = 2
+}

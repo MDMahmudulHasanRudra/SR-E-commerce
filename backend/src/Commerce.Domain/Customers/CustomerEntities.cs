@@ -15,6 +15,8 @@ public class Customer : WorkspaceEntity
     public string? ExternalSource { get; set; }
     public string? ExternalId { get; set; }
     public bool IsDeleted { get; set; }
+    /// <summary>Denormalised loyalty balance; the ledger in <c>LoyaltyTransactions</c> is the audit trail.</summary>
+    public int LoyaltyPoints { get; set; }
 
     public string DisplayName => string.IsNullOrWhiteSpace(CompanyName)
         ? $"{FirstName} {LastName}".Trim()

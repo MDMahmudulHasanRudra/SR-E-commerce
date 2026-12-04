@@ -69,6 +69,8 @@ export type PriceListEntry = {
   price: number;
   isActive: boolean;
   note?: string | null;
+  /** Quantity break this price starts at; 1 means "any quantity". */
+  minQuantity: number;
   createdAtUtc: string;
 };
 
@@ -79,6 +81,98 @@ export type PriceListEntryInput = {
   price: number;
   isActive: boolean;
   note: string | null;
+  minQuantity: number;
+};
+
+export type GiftCardTransaction = {
+  id: string;
+  type: string;
+  amount: number;
+  balanceAfter: number;
+  orderId?: string | null;
+  note?: string | null;
+  createdAtUtc: string;
+};
+
+export type GiftCard = {
+  id: string;
+  code: string;
+  initialBalance: number;
+  balance: number;
+  customerId?: string | null;
+  customerName?: string | null;
+  expiresAtUtc?: string | null;
+  status: string;
+  note?: string | null;
+  createdAtUtc: string;
+  transactions: GiftCardTransaction[];
+};
+
+export type LoyaltyTransaction = {
+  id: string;
+  points: number;
+  balanceAfter: number;
+  reason: string;
+  orderId?: string | null;
+  createdAtUtc: string;
+};
+
+/** Per-workspace switches for scheduled reorder, email alerts and loyalty. */
+export type AutomationSettings = {
+  autoReorderEnabled: boolean;
+  autoReorderSupplierId?: string | null;
+  autoReorderIntervalMinutes: number;
+  lastAutoReorderAtUtc?: string | null;
+  emailNewOrders: boolean;
+  emailLowStock: boolean;
+  emailUnpaidOrders: boolean;
+  emailWebhookFailures: boolean;
+  loyaltyEnabled: boolean;
+  loyaltyEarnRate: number;
+  loyaltyRedemptionEnabled: boolean;
+  loyaltyPointValue: number;
+  emailConfigured: boolean;
+  emailHost?: string | null;
+  emailFrom: string;
+};
+
+export type TestEmailResult = {
+  configured: boolean;
+  queued: boolean;
+  to?: string | null;
+  reason?: string | null;
+};
+
+export type SupplierAnalyticsRow = {
+  supplierId: string;
+  supplierName: string;
+  purchaseOrders: number;
+  orderedTotal: number;
+  receivedValue: number;
+  paidTotal: number;
+  outstanding: number;
+  linesOrdered: number;
+  linesReceived: number;
+  fillRatePct: number;
+  averageLeadTimeDays?: number | null;
+  lateDeliveries: number;
+};
+
+export type PurchasingAnalytics = {
+  from: string;
+  to: string;
+  summary: {
+    purchaseOrders: number;
+    orderedTotal: number;
+    receivedValue: number;
+    paidTotal: number;
+    outstanding: number;
+    fillRatePct: number;
+    averageLeadTimeDays?: number | null;
+    lateDeliveries: number;
+  };
+  suppliers: SupplierAnalyticsRow[];
+  ageing: { bucket: string; count: number; amount: number }[];
 };
 
 export type MediaAsset = {
@@ -338,6 +432,7 @@ export type CustomerDetail = {
   orderCount: number;
   totalSpent: number;
   lastOrderAtUtc?: string | null;
+  loyaltyPoints: number;
   addresses: Address[];
   recentOrders: {
     id: string;
@@ -671,6 +766,8 @@ export type PriceQuoteResponse = {
     offerName?: string | null;
     currencyCode: string;
     priceListName?: string | null;
+    /** Quantity break the price list name refers to (1 when no tier applies). */
+    priceListMinQuantity?: number;
   };
   coupon?: {
     id: string;

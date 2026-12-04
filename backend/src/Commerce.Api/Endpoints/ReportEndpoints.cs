@@ -49,6 +49,18 @@ public static class ReportEndpoints
         reports.MapGet("/balance", async (ManagementReportService service, CancellationToken ct) =>
             Results.Ok(await service.GetBalanceStatementAsync(ct))).RequireAuthorization("Member");
 
+        reports.MapGet("/purchasing", async (DateTime? from, DateTime? to, PurchasingService service,
+            CancellationToken ct) => Results.Ok(await service.GetAnalyticsAsync(from, to, ct)))
+            .RequireAuthorization("Member");
+
+        reports.MapGet("/purchasing/export", async (DateTime? from, DateTime? to, PurchasingService service,
+            CancellationToken ct) =>
+        {
+            var csv = await service.ExportAnalyticsCsvAsync(from, to, ct);
+            return Results.File(Encoding.UTF8.GetBytes(csv), "text/csv; charset=utf-8",
+                $"purchasing-{DateTime.UtcNow:yyyyMMdd}.csv");
+        }).RequireAuthorization("Member");
+
         reports.MapGet("/export", async (string? type, DateTime? from, DateTime? to,
             ReportingService service, CancellationToken ct) =>
         {

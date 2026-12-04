@@ -52,5 +52,15 @@ public static class SettingsEndpoints
         settings.MapGet("/audit", async (string? search, int? page, int? pageSize, SettingsService service,
             CancellationToken ct) => Results.Ok(await service.ListAuditLogsAsync(search, page ?? 1, pageSize ?? 25, ct)))
             .RequireAuthorization("Admin");
+
+        settings.MapGet("/automation", async (AutomationService service, CancellationToken ct) =>
+            Results.Ok(await service.GetAsync(ct))).RequireAuthorization("Member");
+
+        settings.MapPut("/automation", async (AutomationInput input, AutomationService service,
+            CancellationToken ct) => Results.Ok(await service.UpdateAsync(input, ct)))
+            .RequireAuthorization("Admin");
+
+        settings.MapPost("/email/test", async (AutomationService service, CancellationToken ct) =>
+            Results.Ok(await service.QueueTestEmailAsync(ct))).RequireAuthorization("Admin");
     }
 }

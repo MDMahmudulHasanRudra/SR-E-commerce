@@ -96,7 +96,13 @@ now ship:
 | Bulk actions | `POST /products/bulk`, `POST /orders/bulk`, `POST /customers/bulk` | Row selection + action toolbar on `/products`, `/orders`, `/customers` |
 | Server-side CSV export | `GET /orders/export`, `GET /customers/export`, `GET /payments/export`, `GET /products/export` | Export buttons on `/orders` and `/customers` (products already had one) |
 | Reorder draft | `POST /api/v1/purchase-orders/reorder-draft` | **Reorder draft** action + modal on `/purchasing` |
-| Customer price lists | `GET/POST/PUT/DELETE /api/v1/price-lists` | Price-list card + add/remove modal on `/customers/[id]` |
+| Customer price lists | `GET/POST/PUT/DELETE /api/v1/price-lists` | **Price lists** tab on `/offers` (`PriceListPanel.tsx`) with quantity tiers; customer-specific entries also on `/customers/[id]` |
 | Product image upload | `POST/GET/DELETE /api/v1/media` | **Upload** button in `ProductForm.tsx` (multipart → stored URL) |
+| Volume price tiers | `PriceListEntry.minQuantity` + `priceListMinQuantity` on quotes | Tier editor and tier chips in `PriceListPanel.tsx`; customer selector in the price calculator |
+| Gift cards | `GET/POST/PUT /api/v1/gift-cards*` | New `/gift-cards` screen (issue, disable, movement ledger) + `giftCardCode` field in `NewOrderModal.tsx` |
+| Loyalty points | `GET /api/v1/customers/{id}/loyalty`, `loyaltyPoints` on the customer | Balance and ledger card on `/customers/[id]` + points field in `NewOrderModal.tsx` |
+| Workspace automation | `GET/PUT /api/v1/settings/automation`, `POST /settings/email/test` | **Automation** tab in Settings (`AutomationPanel.tsx`): scheduled reorder, email toggles, loyalty rates, SMTP status and test send |
+| Purchasing analytics | `GET /api/v1/reports/purchasing` (+ `/export`) | **Analytics** tab on `/purchasing` (`PurchasingAnalyticsPanel.tsx`) with supplier table, ageing and CSV export |
+| PWA + mobile polish | manifest, icons, service worker | `public/manifest.webmanifest`, `public/icons/`, `public/sw.js`, `/offline`, viewport/safe-area and input-zoom guards in `globals.css` |
 
 Remaining deliberate gaps are listed in `BUSINESS_MODULES.md` § Deliberate gaps.

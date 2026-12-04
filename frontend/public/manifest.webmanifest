@@ -1,0 +1,51 @@
+{
+  "name": "Commerce Workspace",
+  "short_name": "Commerce",
+  "description": "Multi-tenant commerce operations: catalog, inventory, orders, purchasing, finance and reports.",
+  "id": "/",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f5f4ef",
+  "theme_color": "#1d5d45",
+  "lang": "en",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "New order",
+      "url": "/orders?new=1",
+      "description": "Record a sale"
+    },
+    {
+      "name": "Dashboard",
+      "url": "/dashboard",
+      "description": "Today's numbers"
+    },
+    {
+      "name": "Low stock",
+      "url": "/inventory?lowStock=1",
+      "description": "Items at or below reorder point"
+    }
+  ]
+}

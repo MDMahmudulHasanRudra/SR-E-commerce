@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Commerce.Domain.Notifications;
 using Commerce.Infrastructure.Integrations;
 using Commerce.Infrastructure.Persistence;
 using Commerce.Infrastructure.Services;
@@ -23,6 +24,9 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
     public const string ProvisioningSecret = "test-provisioning-secret";
 
     public RecordingWebhookHandler Webhooks { get; } = new();
+    public RecordingEmailSender Emails { get; } = new();
+    /// <summary>Set to false to assert the "SMTP not configured" behaviour.</summary>
+    public bool EmailEnabled { get; set; } = true;
     private readonly string _databasePath = Path.Combine(Path.GetTempPath(),
         $"commerce-tests-{Guid.NewGuid():N}.db");
     public string MediaRoot { get; } = Path.Combine(Path.GetTempPath(),
@@ -46,7 +50,15 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
                 ["GetAssist:ProvisioningSecret"] = ProvisioningSecret,
                 ["GetAssist:EventDispatchSeconds"] = "3600",
                 ["RateLimiting:Enabled"] = "false",
-                ["Media:RootPath"] = MediaRoot
+                ["Media:RootPath"] = MediaRoot,
+                // Background jobs are driven explicitly by the tests.
+                ["Automation:ScanSeconds"] = "0",
+                ["Email:DispatchSeconds"] = "0",
+                ["Email:Enabled"] = EmailEnabled ? "true" : "false",
+                ["Email:Host"] = "smtp.test.local",
+                ["Email:From"] = "no-reply@commerce.test",
+                ["Email:FromName"] = "Commerce Tests",
+                ["Email:PublicBaseUrl"] = "http://localhost:3000"
             });
         });
 
@@ -60,6 +72,11 @@ public sealed class CommerceApiFactory : WebApplicationFactory<Program>
 
             services.AddHttpClient("webhooks")
                 .ConfigurePrimaryHttpMessageHandler(() => Webhooks);
+
+            // SMTP never leaves the test host; every message is recorded instead.
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton(Emails);
+            services.AddScoped<IEmailSender>(sp => sp.GetRequiredService<RecordingEmailSender>());
         });
     }
 
@@ -118,6 +135,31 @@ public sealed class RecordingWebhookHandler : HttpMessageHandler
 
 public sealed record LoginResult(string AccessToken, Guid UserId, Guid TenantId, Guid WorkspaceId,
     string Role, string[] Permissions);
+
+/// <summary>Stands in for SMTP so tests can assert what would have been sent.</summary>
+public sealed class RecordingEmailSender : IEmailSender
+{
+    private readonly List<EmailMessage> _sent = [];
+    private readonly Lock _gate = new();
+
+    /// <summary>Return true to make a send throw, exercising retry and backoff.</summary>
+    public Func<EmailMessage, bool> Fail { get; set; } = _ => false;
+
+    public IReadOnlyList<EmailMessage> Sent
+    {
+        get { lock (_gate) return _sent.ToList(); }
+    }
+
+    public Task SendAsync(EmailMessage message, CancellationToken ct = default)
+    {
+        lock (_gate)
+        {
+            if (Fail(message)) throw new InvalidOperationException("Simulated SMTP failure.");
+            _sent.Add(message);
+        }
+        return Task.CompletedTask;
+    }
+}
 
 public static class ApiTestClient
 {

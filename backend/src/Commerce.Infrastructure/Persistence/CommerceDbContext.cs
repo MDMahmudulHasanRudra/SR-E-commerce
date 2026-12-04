@@ -79,7 +79,13 @@ public class CommerceDbContext : DbContext
     public DbSet<HostLaunchCode> HostLaunchCodes => Set<HostLaunchCode>();
 
     public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<EmailMessage> EmailMessages => Set<EmailMessage>();
     public DbSet<MediaAsset> MediaAssets => Set<MediaAsset>();
+
+    public DbSet<WorkspaceAutomation> Automations => Set<WorkspaceAutomation>();
+    public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<GiftCardTransaction> GiftCardTransactions => Set<GiftCardTransaction>();
+    public DbSet<LoyaltyTransaction> LoyaltyTransactions => Set<LoyaltyTransaction>();
 
     public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
     public DbSet<AccountHead> AccountHeads => Set<AccountHead>();
@@ -214,6 +220,16 @@ public class CommerceDbContext : DbContext
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
         b.Entity<SalaryPayment>().HasQueryFilter(e =>
             FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<WorkspaceAutomation>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<EmailMessage>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<GiftCard>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<GiftCardTransaction>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
+        b.Entity<LoyaltyTransaction>().HasQueryFilter(e =>
+            FilterBypass || (e.TenantId == CurrentTenantId && (CurrentWorkspaceId == Guid.Empty || e.WorkspaceId == CurrentWorkspaceId)));
 
         // ---- Keys & indexes ----
         b.Entity<CommerceTenant>().HasIndex(e => e.Slug).IsUnique();
@@ -309,6 +325,14 @@ public class CommerceDbContext : DbContext
         b.Entity<SalaryPayment>().HasIndex(e => new { e.WorkspaceId, e.EmployeeId, e.Status });
         b.Entity<SalaryPayment>().HasIndex(e => new { e.WorkspaceId, e.EmployeeId, e.Period, e.Kind });
 
+        b.Entity<WorkspaceAutomation>().HasIndex(e => e.WorkspaceId).IsUnique();
+        b.Entity<EmailMessage>().HasIndex(e => new { e.Status, e.NextAttemptAtUtc });
+        b.Entity<EmailMessage>().HasIndex(e => new { e.WorkspaceId, e.CreatedAtUtc });
+        b.Entity<GiftCard>().HasIndex(e => new { e.WorkspaceId, e.Code }).IsUnique();
+        b.Entity<GiftCard>().HasIndex(e => new { e.WorkspaceId, e.Status });
+        b.Entity<GiftCardTransaction>().HasIndex(e => new { e.GiftCardId, e.CreatedAtUtc });
+        b.Entity<LoyaltyTransaction>().HasIndex(e => new { e.CustomerId, e.CreatedAtUtc });
+
         // Relationships for critical invariants / cascades.
         b.Entity<ProductVariant>().HasOne<Product>().WithMany()
             .HasForeignKey(e => e.ProductId).OnDelete(DeleteBehavior.Cascade);
@@ -328,6 +352,14 @@ public class CommerceDbContext : DbContext
             .HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
         b.Entity<PurchaseOrderItem>().HasOne<PurchaseOrder>().WithMany()
             .HasForeignKey(e => e.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GiftCardTransaction>().HasOne<GiftCard>().WithMany()
+            .HasForeignKey(e => e.GiftCardId).OnDelete(DeleteBehavior.Cascade);
+        b.Entity<GiftCardTransaction>().HasOne<Order>().WithMany()
+            .HasForeignKey(e => e.OrderId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<GiftCard>().HasOne<Customer>().WithMany()
+            .HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.SetNull);
+        b.Entity<LoyaltyTransaction>().HasOne<Customer>().WithMany()
+            .HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
 
         // Monetary precision everywhere. Never use floating point for money.
         foreach (var entityType in b.Model.GetEntityTypes())

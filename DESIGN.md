@@ -299,6 +299,8 @@ label; always render the label, never colour alone.
 **Inputs** — 38px tall, 8px radius, 1px `line`, `muted` placeholder, brand
 border + `brand/15` ring on focus, `surface-sunken` when disabled. Labels 12px
 medium `ink-soft`; errors replace the hint in rose and add `aria-invalid`.
+Below 640px fields render their text at 16px so iOS does not zoom on focus —
+height, radius and colour are unchanged.
 
 **Tables** — `Table` / `THead` / `TH` / `TD` / `TR` primitives. Left-align text,
 right-align money and quantities with `.num`. Actions live in the last cell and

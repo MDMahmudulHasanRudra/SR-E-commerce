@@ -3,7 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Paged } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
-import type { CustomerDetail, CustomerListItem, OrderDetail, PriceQuoteResponse, StockRow } from "@/lib/types";
+import type {
+  AutomationSettings,
+  CustomerDetail,
+  CustomerListItem,
+  OrderDetail,
+  PriceQuoteResponse,
+  StockRow,
+} from "@/lib/types";
 import { currency } from "@/lib/format";
 import { Icon } from "@/components/icons";
 import { useAuth } from "@/components/AuthProvider";
@@ -43,6 +50,8 @@ export function NewOrderModal({
   const [customerPhone, setCustomerPhone] = useState("");
   const [lines, setLines] = useState<Line[]>([{ key: lineKey, variantId: "", quantity: "1" }]);
   const [couponCode, setCouponCode] = useState("");
+  const [giftCardCode, setGiftCardCode] = useState("");
+  const [loyaltyPoints, setLoyaltyPoints] = useState("");
   const [shipping, setShipping] = useState("0");
   const [notes, setNotes] = useState("");
   const [source, setSource] = useState("standalone");
@@ -65,6 +74,7 @@ export function NewOrderModal({
     open && mode === "existing" && customerId ? `/api/v1/customers/${customerId}` : null,
   );
   const stock = useApi<Paged<StockRow>>(open ? "/api/v1/inventory/stock?pageSize=200" : null);
+  const automation = useApi<AutomationSettings>(open ? "/api/v1/settings/automation" : null);
 
   const variants = useMemo(() => {
     const map = new Map<string, StockRow>();
@@ -83,6 +93,8 @@ export function NewOrderModal({
     setCustomerPhone("");
     setLines([{ key: (lineKey += 1), variantId: "", quantity: "1" }]);
     setCouponCode("");
+    setGiftCardCode("");
+    setLoyaltyPoints("");
     setShipping("0");
     setNotes("");
     setSource("standalone");
@@ -102,7 +114,14 @@ export function NewOrderModal({
   const netItemsEstimate = quoteSummary
     ? Math.max(0, quoteSummary.subtotal - quoteSummary.offerDiscount - quoteSummary.couponDiscount)
     : subtotal;
-  const grandEstimate = netItemsEstimate + (Number(shipping) || 0);
+  const availablePoints = mode === "existing" ? selectedCustomer.data?.loyaltyPoints ?? 0 : 0;
+  const pointValue = automation.data?.loyaltyRedemptionEnabled ? automation.data.loyaltyPointValue ?? 0 : 0;
+  const redeemablePoints = Math.min(
+    Math.max(0, Math.floor(Number(loyaltyPoints) || 0)),
+    availablePoints,
+  );
+  const loyaltyDiscount = Math.min(redeemablePoints * pointValue, netItemsEstimate);
+  const grandEstimate = Math.max(0, netItemsEstimate - loyaltyDiscount) + (Number(shipping) || 0);
 
   async function previewServerQuote() {
     const validLines = lines.filter((line) => line.variantId && Number(line.quantity) > 0);
@@ -121,6 +140,7 @@ export function NewOrderModal({
               variantId: line.variantId,
               quantity: Math.max(1, Math.floor(Number(line.quantity))),
               couponCode: couponCode.trim() || null,
+              customerId: mode === "existing" && customerId ? customerId : null,
             },
           }),
         ),
@@ -194,6 +214,21 @@ export function NewOrderModal({
       setError("A customer name is required for guest orders.");
       return;
     }
+    const points = Math.floor(Number(loyaltyPoints) || 0);
+    if (points > 0) {
+      if (mode !== "existing" || !customerId) {
+        setError("Loyalty points can only be redeemed against an existing customer.");
+        return;
+      }
+      if (!automation.data?.loyaltyRedemptionEnabled) {
+        setError("Loyalty redemption is turned off for this workspace.");
+        return;
+      }
+      if (points > availablePoints) {
+        setError(`This customer only has ${availablePoints} point(s).`);
+        return;
+      }
+    }
     setBusy(true);
     try {
       const order = await api<OrderDetail>("/api/v1/orders", {
@@ -210,6 +245,8 @@ export function NewOrderModal({
           notes: notes.trim() || null,
           source: source.trim() || "standalone",
           externalOrderId: externalOrderId.trim() || null,
+          giftCardCode: giftCardCode.trim() || null,
+          loyaltyPointsToRedeem: points,
         },
       });
       push({ title: "Order created", description: `${order.orderNumber} is pending confirmation.` });
@@ -459,6 +496,34 @@ export function NewOrderModal({
           )}
         </div>
 
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Gift card" hint="Collected as a payment against the total.">
+            <Input
+              value={giftCardCode}
+              onChange={(event) => setGiftCardCode(event.target.value.toUpperCase())}
+              placeholder="GC-XXXX-XXXX-XXXX"
+              className="font-mono text-xs"
+            />
+          </Field>
+          <Field
+            label="Redeem loyalty points"
+            hint={
+              mode === "existing" && customerId
+                ? `${availablePoints} available · worth ${currency(loyaltyDiscount, currencyCode)}`
+                : "Choose an existing customer to redeem points."
+            }
+          >
+            <Input
+              type="number"
+              min="0"
+              value={loyaltyPoints}
+              onChange={(event) => setLoyaltyPoints(event.target.value)}
+              disabled={mode !== "existing" || !customerId || !automation.data?.loyaltyRedemptionEnabled}
+              placeholder="0"
+            />
+          </Field>
+        </div>
+
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Coupon code" hint="Validated server-side.">
             <Input
@@ -495,6 +560,12 @@ export function NewOrderModal({
               <div className="mt-1 flex justify-between text-sky-700">
                 <span>Coupon</span>
                 <span className="num">−{currency(quoteSummary.couponDiscount, currencyCode)}</span>
+              </div>
+            )}
+            {loyaltyDiscount > 0 && (
+              <div className="mt-1 flex justify-between text-brand">
+                <span>Loyalty points</span>
+                <span className="num">−{currency(loyaltyDiscount, currencyCode)}</span>
               </div>
             )}
             <div className="mt-1 flex justify-between text-muted">

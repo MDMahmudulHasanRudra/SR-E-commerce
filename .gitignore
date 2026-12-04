@@ -23,3 +23,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Runtime data (uploaded media, local databases)
+**/App_Data/
+*.db
+*.db-shm
+*.db-wal

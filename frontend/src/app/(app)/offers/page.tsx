@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import { api, type Paged } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
-import type { Category, Coupon, Offer, OfferBundle, PriceQuoteResponse, ProductListItem, StockRow } from "@/lib/types";
+import type { Category, Coupon, CustomerListItem, Offer, OfferBundle, PriceQuoteResponse, ProductListItem, StockRow } from "@/lib/types";
 import { currency, date, number, percent } from "@/lib/format";
 import { Icon } from "@/components/icons";
+import { PriceListPanel } from "@/components/PriceListPanel";
 import {
   Badge,
   Button,
@@ -99,9 +100,11 @@ export default function OffersPage() {
   const [quoteVariantId, setQuoteVariantId] = useState("");
   const [quoteQty, setQuoteQty] = useState("1");
   const [quoteCoupon, setQuoteCoupon] = useState("");
+  const [quoteCustomer, setQuoteCustomer] = useState("");
   const [quoteResult, setQuoteResult] = useState<PriceQuoteResponse | null>(null);
   const [quoteBusy, setQuoteBusy] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const quoteCustomers = useApi<CustomerListItem[]>("/api/v1/customers?pageSize=200");
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -123,6 +126,7 @@ export default function OffersPage() {
           variantId: quoteVariantId,
           quantity: Math.max(1, Math.floor(Number(quoteQty) || 1)),
           couponCode: quoteCoupon.trim() || null,
+          customerId: quoteCustomer || null,
         },
       });
       setQuoteResult(res);
@@ -345,12 +349,15 @@ export default function OffersPage() {
             tabs={[
               { value: "offers", label: "Offers", count: total },
               { value: "coupons", label: "Coupons", count: coupons },
+              { value: "pricelists", label: "Price lists" },
               { value: "quote", label: "Price calculator" },
             ]}
           />
         </div>
 
-        {loading ? (
+        {tab === "pricelists" ? (
+          <PriceListPanel />
+        ) : loading ? (
           <TableSkeleton rows={6} columns={6} />
         ) : error ? (
           <ErrorState message={error.message} onRetry={reload} />
@@ -385,6 +392,16 @@ export default function OffersPage() {
                   />
                 </Field>
               </div>
+              <Field label="Customer" hint="Applies customer and tag price lists before offers.">
+                <Select value={quoteCustomer} onChange={(event) => setQuoteCustomer(event.target.value)}>
+                  <option value="">No customer (list price)</option>
+                  {(quoteCustomers.data ?? []).map((customer) => (
+                    <option key={customer.id} value={customer.id}>
+                      {customer.displayName}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
               {quoteError && (
                 <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[12px] text-rose-700">
                   {quoteError}
@@ -409,6 +426,19 @@ export default function OffersPage() {
                     label="List unit price"
                     value={currency(quoteResult.quote.listPrice, quoteResult.quote.currencyCode)}
                   />
+                  {quoteResult.quote.priceListName && (
+                    <InfoRow
+                      label="Price list"
+                      value={
+                        <Badge tone="brand">
+                          {quoteResult.quote.priceListName}
+                          {(quoteResult.quote.priceListMinQuantity ?? 1) > 1
+                            ? ` · from ${quoteResult.quote.priceListMinQuantity}`
+                            : ""}
+                        </Badge>
+                      }
+                    />
+                  )}
                   <InfoRow
                     label="Applied offer"
                     value={
@@ -613,11 +643,28 @@ export default function OffersPage() {
           title="How pricing is resolved"
           description="The client never sends a price. The server applies the best live offer, then validates the coupon."
         />
-        <div className="grid gap-3 p-4 sm:grid-cols-3">
+        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
           {[
-            { step: "1", title: "List price", body: "List price comes from the catalog." },
-            { step: "2", title: "Offer", body: "Live offers are applied server-side; the best discount wins." },
-            { step: "3", title: "Coupon", body: "A valid coupon discount is applied to the order subtotal." },
+            {
+              step: "1",
+              title: "Base price",
+              body: "Customer price list, then tag price list, then the catalog price. The deepest quantity break at or below the order wins.",
+            },
+            {
+              step: "2",
+              title: "Offer",
+              body: "Live product and category offers are applied server-side; the best discount wins.",
+            },
+            {
+              step: "3",
+              title: "Coupon",
+              body: "A valid coupon discount is applied to the order subtotal.",
+            },
+            {
+              step: "4",
+              title: "Rewards",
+              body: "Loyalty points reduce the total; a gift card is collected as a payment tender.",
+            },
           ].map((item) => (
             <div key={item.step} className="rounded-xl bg-surface-hover p-3.5">
               <span className="num flex h-5 w-5 items-center justify-center rounded-md bg-brand-soft text-[12px] font-semibold text-brand">

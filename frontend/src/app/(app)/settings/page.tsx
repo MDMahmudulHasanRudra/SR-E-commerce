@@ -39,6 +39,7 @@ import {
   useToast,
 } from "@/components/ui";
 import { useAuth } from "@/components/AuthProvider";
+import { AutomationPanel } from "@/components/AutomationPanel";
 
 const roles = ["Viewer", "Staff", "Manager", "Admin", "Owner"];
 
@@ -296,10 +297,13 @@ export default function SettingsPage() {
           { value: "team", label: "Team", count: team.data?.length ?? 0 },
           { value: "roles", label: "Roles" },
           { value: "tax", label: "Tax rates", count: taxRates.data?.length ?? 0 },
+          { value: "automation", label: "Automation" },
           { value: "appearance", label: "Appearance" },
           { value: "audit", label: "Audit log", count: audit.data?.totalCount ?? 0 },
         ]}
       />
+
+      {tab === "automation" && <AutomationPanel />}
 
       {tab === "company" && (
         company.loading ? (

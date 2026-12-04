@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useState } from "react";
 import { api, type Paged } from "@/lib/api";
 import { errorMessage, useApi } from "@/lib/hooks";
-import type { CustomerDetail, PriceListEntry, StockRow } from "@/lib/types";
+import type { CustomerDetail, LoyaltyTransaction, PriceListEntry, StockRow } from "@/lib/types";
 import { currency, date, dateTime, number, relative } from "@/lib/format";
 import { customerToForm, CustomerForm, customerPayload, type CustomerFormValue } from "@/components/CustomerForm";
 import { NewOrderModal } from "@/components/NewOrderModal";
@@ -33,6 +33,7 @@ import {
   TR,
   Table,
   Tabs,
+  cn,
   useToast,
 } from "@/components/ui";
 
@@ -64,6 +65,7 @@ export default function CustomerDetailPage() {
   const { push } = useToast();
   const { data, loading, error, reload, setData } = useApi<CustomerDetail>(`/api/v1/customers/${params.id}`);
   const priceList = useApi<PriceListEntry[]>(`/api/v1/price-lists?customerId=${params.id}`);
+  const loyalty = useApi<LoyaltyTransaction[]>(`/api/v1/customers/${params.id}/loyalty`);
   const stock = useApi<Paged<StockRow>>("/api/v1/inventory/stock?pageSize=300");
   const [tab, setTab] = useState("overview");
 
@@ -595,6 +597,42 @@ export default function CustomerDetailPage() {
                     >
                       <Icon name="trash" size={13} />
                     </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader
+              title="Loyalty points"
+              description="Earned on confirmed orders, redeemable at checkout."
+              action={<Badge tone="brand">{number(data.loyaltyPoints)}</Badge>}
+            />
+            <div className="divide-y divide-line-faint">
+              {(loyalty.data ?? []).length === 0 ? (
+                <p className="px-5 py-6 text-[12px] text-muted">
+                  No point movements yet. Confirm an order to earn the first points.
+                </p>
+              ) : (
+                (loyalty.data ?? []).slice(0, 5).map((entry) => (
+                  <div key={entry.id} className="flex items-center justify-between gap-3 px-5 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[12px] font-medium text-ink">{entry.reason}</p>
+                      <p className="mt-0.5 text-[11px] text-muted">{dateTime(entry.createdAtUtc)}</p>
+                    </div>
+                    <div className="text-right">
+                      <p
+                        className={cn(
+                          "num text-[12.5px] font-medium",
+                          entry.points < 0 ? "text-rose-700" : "text-emerald-700",
+                        )}
+                      >
+                        {entry.points > 0 ? "+" : ""}
+                        {entry.points}
+                      </p>
+                      <p className="num mt-0.5 text-[11px] text-muted">{entry.balanceAfter} left</p>
+                    </div>
                   </div>
                 ))
               )}

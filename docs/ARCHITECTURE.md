@@ -100,6 +100,12 @@ middleware and policies:
   product import templates and CSV exports.
 - `components/CommandPalette.tsx` searches products, orders and customers through
   the same API and jumps to navigation routes (`⌘K` / `Ctrl+K`).
+- Installable PWA: `public/manifest.webmanifest` plus generated icons in
+  `public/icons/` (created by `scripts/generate-icons.mjs`, no image
+  dependency). `public/sw.js` is registered in production only and keeps an
+  offline shell — it caches immutable `/_next/static` assets and falls back to
+  `/offline` for navigations, and never caches `/api/` or `/media/` so live
+  business data is never served stale.
 - `next.config.ts` uses `output: "standalone"` for container builds.
 
 ## Request lifecycle (dashboard)
@@ -139,6 +145,28 @@ stores the rotated refresh token, and replays the original request.
 - The dashboard shell polls `GET /notifications/unread-count` once a minute and
   loads the feed when the bell opens (`components/NotificationBell.tsx`).
 
+## Scheduled jobs
+
+Three `BackgroundService` instances run inside the API process, each doing one
+explicit cycle per tick so integration tests can drive it directly:
+
+| Job | Interval | Purpose |
+| --- | --- | --- |
+| `OutboxDispatcher` | `GetAssist:EventDispatchSeconds` | Delivers signed webhooks with backoff |
+| `EmailDispatcher` | `Email:DispatchSeconds` | Sends queued mail with backoff; `0` disables |
+| `AutomationScheduler` | `Automation:ScanSeconds` | Refreshes workspace signals and builds reorder drafts; `0` disables |
+
+- Every job resolves its own `IServiceScopeFactory` scope rather than taking
+  scoped dependencies, because it is a singleton.
+- The scheduler processes one workspace at a time, switching the tenant context
+  to that workspace and acting as its most privileged active member, so one
+  workspace's failure never stops the others.
+- `EmailMessage` rows mirror notifications into an outbound queue written in the
+  same `SaveChanges`, mirroring the event outbox: a mail server outage retries
+  later instead of failing the request.
+- SMTP is deployment-wide (`Email` options); the per-category switches live on
+  `WorkspaceAutomation`, one row per workspace.
+
 ## Money and numeric rules
 
 - Money columns are `decimal(18,2)`.
@@ -146,10 +174,15 @@ stores the rotated refresh token, and replays the original request.
 - Clients may send prices when creating catalog records (list/cost prices), but
   order pricing is re-read from persisted variants and offers.
 - Effective unit price = the customer price list, then the customer's tag price
-  list, then the variant list price, reduced by the best live offer applicable
-  to the product/category at the requested quantity. The lower of base price and
-  offer price wins; prices never go below zero. The order line stores the base
-  price in `UnitPrice` and the offer discount in `DiscountAmount`.
+  list, then the variant list price — each resolved at the deepest quantity
+  break at or below the ordered quantity — reduced by the best live offer
+  applicable to the product/category at the requested quantity. The lower of
+  base price and offer price wins; prices never go below zero. The order line
+  stores the base price in `UnitPrice` and the offer discount in
+  `DiscountAmount`.
+- Order-level discounts stack in this order: offers, coupon, then loyalty
+  points (capped at the subtotal). Gift cards are **not** a discount: they are
+  a payment applied once the grand total is known.
 - Tax rates are stored as percentages (for example `10` means 10%).
 - One currency per workspace. There is no FX conversion.
 

@@ -1,3 +1,4 @@
+using System.Text;
 using Commerce.Domain;
 using Commerce.Domain.Common;
 using Commerce.Domain.Inventory;
@@ -34,6 +35,16 @@ public sealed record SupplierPaymentView(Guid Id, Guid SupplierId, string Suppli
     DateTime PaidAtUtc);
 public sealed record ReorderDraftInput(Guid SupplierId, Guid? WarehouseId);
 public sealed record ReorderDraftResult(PurchaseOrderView PurchaseOrder, int LineCount, int Skipped);
+
+public sealed record SupplierAnalyticsRow(Guid SupplierId, string SupplierName, int PurchaseOrders,
+    decimal OrderedTotal, decimal ReceivedValue, decimal PaidTotal, decimal Outstanding,
+    int LinesOrdered, int LinesReceived, double FillRatePct, double? AverageLeadTimeDays, int LateDeliveries);
+public sealed record PurchasingAgeingBucket(string Bucket, int Count, decimal Amount);
+public sealed record PurchasingAnalyticsSummary(int PurchaseOrders, decimal OrderedTotal,
+    decimal ReceivedValue, decimal PaidTotal, decimal Outstanding, double FillRatePct,
+    double? AverageLeadTimeDays, int LateDeliveries);
+public sealed record PurchasingAnalytics(DateTime From, DateTime To, PurchasingAnalyticsSummary Summary,
+    IReadOnlyList<SupplierAnalyticsRow> Suppliers, IReadOnlyList<PurchasingAgeingBucket> Ageing);
 
 public sealed class PurchasingService
 {
@@ -435,6 +446,128 @@ public sealed class PurchasingService
                 .ToList()), ct);
         return new ReorderDraftResult(po, candidates.Count, skipped);
     }
+
+    /// <summary>
+    /// Supplier spend, fill rate, delivery lead time and payables ageing for a
+    /// date range — the numbers a buyer reviews before placing the next order.
+    /// </summary>
+    public async Task<PurchasingAnalytics> GetAnalyticsAsync(DateTime? from, DateTime? to,
+        CancellationToken ct = default)
+    {
+        var (start, end) = DateRange(from, to);
+        var now = DateTime.UtcNow;
+
+        var orders = await _db.PurchaseOrders.AsNoTracking()
+            .Where(p => p.OrderDateUtc >= start && p.OrderDateUtc < end)
+            .ToListAsync(ct);
+        var active = orders.Where(p => p.Status != PurchaseOrderStatus.Cancelled).ToList();
+        var orderIds = orders.Select(p => p.Id).ToList();
+
+        var items = await _db.PurchaseOrderItems.AsNoTracking()
+            .Where(i => orderIds.Contains(i.PurchaseOrderId)).ToListAsync(ct);
+        var receipts = await _db.GoodsReceipts.AsNoTracking()
+            .Where(r => orderIds.Contains(r.PurchaseOrderId)).ToListAsync(ct);
+        var supplierIds = orders.Select(p => p.SupplierId).Distinct().ToList();
+        var suppliers = await _db.Suppliers.AsNoTracking()
+            .Where(s => supplierIds.Contains(s.Id)).ToDictionaryAsync(s => s.Id, ct);
+
+        var firstReceipt = receipts.GroupBy(r => r.PurchaseOrderId)
+            .ToDictionary(g => g.Key, g => g.Min(r => r.ReceivedAtUtc));
+
+        var rows = new List<SupplierAnalyticsRow>();
+        foreach (var group in active.GroupBy(p => p.SupplierId))
+        {
+            var ids = group.Select(p => p.Id).ToList();
+            var lines = items.Where(i => ids.Contains(i.PurchaseOrderId)).ToList();
+            var ordered = group.Sum(p => p.Total);
+            var paid = group.Sum(p => p.AmountPaid);
+            var received = lines.Sum(l => l.QuantityReceived * l.UnitCost);
+            var qtyOrdered = lines.Sum(l => l.QuantityOrdered);
+            var qtyReceived = lines.Sum(l => l.QuantityReceived);
+            var leadTimes = group.Where(p => firstReceipt.ContainsKey(p.Id))
+                .Select(p => (firstReceipt[p.Id] - p.OrderDateUtc).TotalDays).ToList();
+            var late = group.Count(p => p.ExpectedDateUtc is not null && firstReceipt.ContainsKey(p.Id)
+                && firstReceipt[p.Id] > p.ExpectedDateUtc.Value);
+
+            rows.Add(new SupplierAnalyticsRow(
+                group.Key,
+                suppliers.GetValueOrDefault(group.Key)?.Name ?? "Unknown supplier",
+                group.Count(),
+                Money.Round(ordered),
+                Money.Round(received),
+                Money.Round(paid),
+                Money.Round(Math.Max(0m, ordered - paid)),
+                qtyOrdered,
+                qtyReceived,
+                FillRate(qtyOrdered, qtyReceived),
+                leadTimes.Count == 0 ? null : Math.Round(leadTimes.Average(), 1),
+                late));
+        }
+
+        var totalsQtyOrdered = items.Sum(i => i.QuantityOrdered);
+        var totalsQtyReceived = items.Sum(i => i.QuantityReceived);
+        var allLeadTimes = active.Where(p => firstReceipt.ContainsKey(p.Id))
+            .Select(p => (firstReceipt[p.Id] - p.OrderDateUtc).TotalDays).ToList();
+
+        var ageing = new List<PurchasingAgeingBucket>();
+        foreach (var bucket in new[] { "Current", "31-60", "61-90", "90+" })
+        {
+            var pos = active.Where(p =>
+                p.Total - p.AmountPaid > 0.009m && AgeingBucket((now - p.OrderDateUtc).TotalDays) == bucket).ToList();
+            ageing.Add(new PurchasingAgeingBucket(bucket, pos.Count,
+                Money.Round(pos.Sum(p => p.Total - p.AmountPaid))));
+        }
+
+        var summary = new PurchasingAnalyticsSummary(
+            active.Count,
+            Money.Round(active.Sum(p => p.Total)),
+            Money.Round(items.Sum(i => i.QuantityReceived * i.UnitCost)),
+            Money.Round(active.Sum(p => p.AmountPaid)),
+            Money.Round(active.Sum(p => Math.Max(0m, p.Total - p.AmountPaid))),
+            FillRate(totalsQtyOrdered, totalsQtyReceived),
+            allLeadTimes.Count == 0 ? null : Math.Round(allLeadTimes.Average(), 1),
+            active.Count(p => p.ExpectedDateUtc is not null && firstReceipt.ContainsKey(p.Id)
+                && firstReceipt[p.Id] > p.ExpectedDateUtc.Value));
+
+        return new PurchasingAnalytics(start, end.AddDays(-1), summary,
+            rows.OrderByDescending(r => r.OrderedTotal).ToList(), ageing);
+    }
+
+    public async Task<string> ExportAnalyticsCsvAsync(DateTime? from, DateTime? to, CancellationToken ct = default)
+    {
+        var report = await GetAnalyticsAsync(from, to, ct);
+        var sb = new StringBuilder();
+        sb.AppendLine(
+            "Supplier,PurchaseOrders,OrderedTotal,ReceivedValue,PaidTotal,Outstanding,FillRatePct,AverageLeadTimeDays,LateDeliveries");
+        foreach (var row in report.Suppliers)
+            sb.AppendLine($"{Escape(row.SupplierName)},{row.PurchaseOrders},{row.OrderedTotal:0.00}," +
+                $"{row.ReceivedValue:0.00},{row.PaidTotal:0.00},{row.Outstanding:0.00}," +
+                $"{row.FillRatePct:0.0},{(row.AverageLeadTimeDays is null ? "" : row.AverageLeadTimeDays.Value.ToString("0.0"))}," +
+                $"{row.LateDeliveries}");
+        return sb.ToString();
+    }
+
+    private static double FillRate(int ordered, int received) =>
+        ordered <= 0 ? 0 : Math.Min(100, Math.Round(received * 100.0 / ordered, 1));
+
+    private static string AgeingBucket(double days) =>
+        days <= 30 ? "Current" : days <= 60 ? "31-60" : days <= 90 ? "61-90" : "90+";
+
+    private static (DateTime Start, DateTime End) DateRange(DateTime? from, DateTime? to)
+    {
+        var end = DateTime.SpecifyKind((to ?? DateTime.UtcNow).Date, DateTimeKind.Utc).AddDays(1);
+        var start = DateTime.SpecifyKind((from ?? end.AddDays(-30)).Date, DateTimeKind.Utc);
+        if (start >= end)
+            throw new DomainException(DomainErrors.Validation, "The start date must be before the end date.");
+        if ((end - start).TotalDays > 400)
+            throw new DomainException(DomainErrors.Validation, "Choose a range of 400 days or less.");
+        return (start, end);
+    }
+
+    private static string Escape(string value) =>
+        value.Contains(',') || value.Contains('"')
+            ? $"\"{value.Replace("\"", "\"\"")}\""
+            : value;
 
     private async Task<string> NextPoNumberAsync(CancellationToken ct)
     {

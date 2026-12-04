@@ -15,13 +15,15 @@ public sealed record PriceQuote(
     decimal OfferDiscount,
     string? OfferName,
     string CurrencyCode,
-    string? PriceListName = null);
+    string? PriceListName = null,
+    /// <summary>Quantity break the price list name refers to (1 when no tier applies).</summary>
+    int PriceListMinQuantity = 1);
 
 public sealed record PriceListEntryInput(Guid? CustomerId, string? Tag, Guid VariantId, decimal Price,
-    bool IsActive, string? Note);
+    bool IsActive, string? Note, int? MinQuantity = null);
 public sealed record PriceListView(Guid Id, Guid? CustomerId, string? CustomerName, string? Tag, Guid VariantId,
     string ProductName, string VariantName, string Sku, decimal ListPrice, decimal Price, bool IsActive,
-    string? Note, DateTime CreatedAtUtc);
+    string? Note, int MinQuantity, DateTime CreatedAtUtc);
 
 public sealed record CouponQuote(Guid Id, string Code, decimal DiscountAmount, DiscountType Type, decimal Value);
 
@@ -98,32 +100,39 @@ public sealed class PricingService
         var listPrice = variant.Price;
         decimal? priceListPrice = null;
         string? priceListName = null;
+        var priceListTier = 1;
 
         if (customerId is not null)
         {
             var customer = await _db.Customers.AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == customerId && !c.IsDeleted, ct);
+            // Only tiers the ordered quantity actually reaches are eligible; the
+            // deepest qualifying tier wins, then the cheapest price at that depth.
             var entries = await _db.PriceListEntries.AsNoTracking()
-                .Where(e => e.VariantId == variantId && e.IsActive)
+                .Where(e => e.VariantId == variantId && e.IsActive && e.MinQuantity <= quantity)
                 .ToListAsync(ct);
 
-            var exact = entries.FirstOrDefault(e => e.CustomerId == customerId);
+            var exact = entries.Where(e => e.CustomerId == customerId)
+                .OrderByDescending(e => e.MinQuantity).ThenBy(e => e.Price)
+                .FirstOrDefault();
             if (exact is not null)
             {
                 priceListPrice = exact.Price;
-                priceListName = "Customer price";
+                priceListName = TierLabel("Customer price", exact.MinQuantity);
+                priceListTier = exact.MinQuantity;
             }
             else
             {
                 var tags = SplitTags(customer?.Tags);
                 var tagged = entries
                     .Where(e => e.Tag is not null && tags.Contains(e.Tag, StringComparer.OrdinalIgnoreCase))
-                    .OrderBy(e => e.Price)
+                    .OrderByDescending(e => e.MinQuantity).ThenBy(e => e.Price)
                     .FirstOrDefault();
                 if (tagged is not null)
                 {
                     priceListPrice = tagged.Price;
-                    priceListName = $"Tag: {tagged.Tag}";
+                    priceListName = TierLabel($"Tag: {tagged.Tag}", tagged.MinQuantity);
+                    priceListTier = tagged.MinQuantity;
                 }
             }
         }
@@ -154,8 +163,12 @@ public sealed class PricingService
         }
 
         return new PriceQuote(variant.Id, Money.Round(basePrice), bestPrice, Money.Round(basePrice - bestPrice),
-            best?.Name, product.CurrencyCode, priceListName);
+            best?.Name, product.CurrencyCode, priceListName, priceListTier);
     }
+
+    /// <summary>Labels a tiered price list entry, for example "Customer price · 10+".</summary>
+    private static string TierLabel(string name, int minQuantity) =>
+        minQuantity > 1 ? $"{name} · {minQuantity}+" : name;
 
     public async Task<PriceQuote> GetQuoteAsync(Guid variantId, int quantity = 1, CancellationToken ct = default)
         => await GetEffectivePriceAsync(variantId, quantity, null, ct);
@@ -321,7 +334,9 @@ public sealed class PricingService
             query = query.Where(e => e.CustomerId == customerId || (e.Tag != null && tags.Contains(e.Tag)));
         }
 
-        var entries = await query.OrderByDescending(e => e.CreatedAtUtc).Take(500).ToListAsync(ct);
+        // Group tiers of the same variant together, deepest break first.
+        var entries = await query.OrderBy(e => e.VariantId).ThenByDescending(e => e.MinQuantity).Take(500)
+            .ToListAsync(ct);
         return await BuildPriceListViewsAsync(entries, ct);
     }
 
@@ -331,7 +346,8 @@ public sealed class PricingService
         var (customerId, tag) = ValidatePriceListInput(input);
         var variant = await _db.ProductVariants.AsNoTracking().FirstOrDefaultAsync(v => v.Id == input.VariantId, ct)
             ?? throw new DomainException(DomainErrors.NotFound, "Product variant not found.");
-        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, null, ct);
+        var minQuantity = NormalizeMinQuantity(input.MinQuantity);
+        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, minQuantity, null, ct);
 
         var entry = new PriceListEntry
         {
@@ -341,6 +357,7 @@ public sealed class PricingService
             Tag = tag,
             VariantId = variant.Id,
             Price = Money.Round(input.Price),
+            MinQuantity = minQuantity,
             IsActive = input.IsActive,
             Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim()
         };
@@ -355,12 +372,14 @@ public sealed class PricingService
         var (customerId, tag) = ValidatePriceListInput(input);
         var entry = await _db.PriceListEntries.FirstOrDefaultAsync(e => e.Id == id, ct)
             ?? throw new DomainException(DomainErrors.NotFound, "Price list entry not found.");
-        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, id, ct);
+        var minQuantity = NormalizeMinQuantity(input.MinQuantity);
+        await EnsurePriceListAvailableAsync(input.VariantId, customerId, tag, minQuantity, id, ct);
 
         entry.CustomerId = customerId;
         entry.Tag = tag;
         entry.VariantId = input.VariantId;
         entry.Price = Money.Round(input.Price);
+        entry.MinQuantity = minQuantity;
         entry.IsActive = input.IsActive;
         entry.Note = string.IsNullOrWhiteSpace(input.Note) ? null : input.Note.Trim();
         await _db.SaveChangesAsync(ct);
@@ -398,7 +417,7 @@ public sealed class PricingService
             return new PriceListView(e.Id, e.CustomerId, customer?.DisplayName, e.Tag, e.VariantId,
                 variant is null ? "" : products.GetValueOrDefault(variant.ProductId, ""),
                 variant?.Name ?? "", variant?.Sku ?? "", variant?.Price ?? 0m, e.Price, e.IsActive, e.Note,
-                e.CreatedAtUtc);
+                e.MinQuantity, e.CreatedAtUtc);
         }).ToList();
     }
 
@@ -415,16 +434,24 @@ public sealed class PricingService
         return (input.CustomerId, tag);
     }
 
-    private async Task EnsurePriceListAvailableAsync(Guid variantId, Guid? customerId, string? tag, Guid? excludeId,
-        CancellationToken ct)
+    private static int NormalizeMinQuantity(int? minQuantity)
+    {
+        var value = minQuantity ?? 1;
+        if (value < 1)
+            throw new DomainException(DomainErrors.Validation, "Minimum quantity must be at least 1.");
+        return value;
+    }
+
+    private async Task EnsurePriceListAvailableAsync(Guid variantId, Guid? customerId, string? tag,
+        int minQuantity, Guid? excludeId, CancellationToken ct)
     {
         var duplicate = await _db.PriceListEntries.AnyAsync(e =>
-            e.Id != excludeId && e.VariantId == variantId &&
+            e.Id != excludeId && e.VariantId == variantId && e.MinQuantity == minQuantity &&
             (customerId != null ? e.CustomerId == customerId : e.Tag != null && e.Tag.ToLower() == tag!.ToLower()),
             ct);
         if (duplicate)
             throw new DomainException(DomainErrors.Conflict,
-                "This variant already has a price for that customer or tag.");
+                "This variant already has a price at that quantity break for this customer or tag.");
     }
 
     private static List<string> SplitTags(string? tags) =>

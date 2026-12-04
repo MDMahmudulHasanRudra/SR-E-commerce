@@ -163,6 +163,47 @@ Manager+.
 Role rules: read = Member; create/update/addresses = Staff+; delete/link =
 Manager+.
 
+## Gift cards and loyalty
+
+**Purpose:** stored-value and repeat-purchase incentives.
+
+### Gift cards
+
+- A card has a generated `GC-XXXX-XXXX-XXXX` code (unique per workspace), an
+  opening balance, an optional customer lock, an optional expiry, a note and a
+  status (`Active`/`Disabled`/`Exhausted`; exhausted is derived from the
+  balance).
+- `POST /api/v1/gift-cards` (Manager+) issues a card and records an `issue`
+  movement. `GET /api/v1/gift-cards` lists with search/status/customer filters;
+  `GET /api/v1/gift-cards/{id}` includes the movement ledger;
+  `PUT /api/v1/gift-cards/{id}/status` (Manager+) enables or disables it.
+- Redemption happens at order creation with `giftCardCode`: the server
+  validates the card (active, unexpired, sufficient balance, customer lock
+  matches), applies `min(balance, outstanding)` as a `giftcard` payment against
+  the order, decrements the balance, writes a `redeem` movement with the order
+  id, sets the order's payment status and queues `commerce.payment.recorded`.
+  Because it is a payment, redeemed value appears in finance, payment status
+  and reports like any other collection.
+- Invalid, disabled, expired or foreign cards reject the order
+  (`400`/`409`) — nothing is written.
+
+### Loyalty points
+
+- `WorkspaceAutomation` decides whether loyalty is on, the earn rate (points
+  per whole currency unit of grand total) and the redemption rate (value of one
+  point).
+- Points are awarded to the order's customer when the order is **confirmed**:
+  `floor(grandTotal × earnRate)`.
+- `loyaltyPointsToRedeem` on order creation deducts points and adds
+  `points × pointValue` to the order discount (capped at the subtotal).
+  Redeeming requires an existing customer and available points.
+- `Customer.LoyaltyPoints` is the denormalised balance; every movement is an
+  append-only `LoyaltyTransaction` reachable at
+  `GET /api/v1/customers/{id}/loyalty`. The balance is shown on the customer
+  profile with its recent ledger.
+
+Role rules: read = Member; issue/disable cards = Manager+.
+
 ## Pricing, offers and coupons
 
 **Purpose:** derive the price a customer should pay, without trusting clients.
@@ -177,9 +218,15 @@ Manager+.
   applies) for a variant/quantity, optionally for a `customerId`.
 - Customer price lists override the list price: an entry for the exact
   customer wins, then an entry for any of the customer's tags, then the normal
-  list price. Only one entry per (customer or tag) + variant is allowed.
+  list price. Each entry carries a `MinQuantity` quantity break (1 = any
+  quantity), so a customer or tag can have several tiers per variant. The
+  deepest tier at or below the ordered quantity supplies the base price; only
+  one entry may exist per target + variant + break (`409` on a duplicate).
 - Offers still apply on top of the price-list base price; the order line stores
   the base price in `UnitPrice` and the offer discount in `DiscountAmount`.
+- `GET /api/v1/price-lists` lists entries (optionally `?customerId=`) grouped
+  by variant with the deepest break first. The UI is the **Price lists** tab on
+  `/offers`; customer-specific prices also appear on the customer profile.
 - Order creation recomputes all of this server-side.
 - Redemptions increment on order creation; a capped coupon deactivates when the
   cap is reached.
@@ -211,6 +258,20 @@ Role rules: read/quote = Member; create/update/delete = Manager+.
   order are skipped and counted in `skipped`; if no candidate remains the call
   returns `409`, and with no low-stock variants at all it returns `400`. The
   purchasing screen exposes this as **Reorder draft**.
+- Analytics: `GET /api/v1/reports/purchasing?from=&to=` (Member) returns a
+  summary (orders, ordered/received/paid/outstanding, fill rate, average lead
+  time, late deliveries), a per-supplier breakdown and payables ageing buckets
+  (`Current`, `31-60`, `61-90`, `90+`). `GET /api/v1/reports/purchasing/export`
+  returns the same per-supplier rows as CSV. The **Analytics** tab on
+  `/purchasing` renders it.
+- **Scheduled auto-reorder:** when a workspace enables it in Settings →
+  Automation, a background scheduler scans on `Automation:ScanSeconds` and, at
+  least `AutoReorderIntervalMinutes` apart, builds a reorder draft for that
+  workspace using the configured supplier (the first active supplier is
+  adopted if none was chosen). Variants already on an open purchase order are
+  skipped; a run with nothing to do is recorded but creates nothing. Each run
+  also refreshes workspace signals every 15 minutes so alerts and their emails
+  go out without anyone opening the dashboard.
 
 Role rules: read = Member; write = Manager+.
 
@@ -245,6 +306,8 @@ Role rules: read = Member; record payment = Staff+; refunds/expenses = Manager+.
 - `GET /api/v1/reports/stock` — on-hand, reserved, available, reorder point,
   stock value and low-stock flag.
 - `GET /api/v1/reports/customers` — new customers, orders and revenue by period.
+- `GET /api/v1/reports/purchasing` — supplier spend, fill rate, lead time and
+  payables ageing for a date range (see Purchasing above).
 - `GET /api/v1/reports/export?type=sales|products|stock|customers` — CSV.
 - `GET /api/v1/payments/export` — payments CSV with the same filters as
   `GET /api/v1/payments`.
@@ -265,10 +328,44 @@ Role rules: read = Member; record payment = Staff+; refunds/expenses = Manager+.
 - `POST /api/v1/notifications/{id}/read` and `POST /api/v1/notifications/read-all`
   mark items read; `POST /api/v1/notifications/refresh` returns how many new
   notifications were created.
+- `kind` is `info`, `warning` or `error` (severity) and `category` is
+  `order`, `low-stock`, `unpaid`, `webhook` or `general` (what it is about).
+  The category drives the bell icon and the per-category email toggles.
+- When SMTP is configured and the workspace has the matching toggle on, a fresh
+  notification is mirrored into an `EmailMessage` in the same save, so the inbox
+  and the mail queue never disagree. The mail queue is drained by a background
+  dispatcher with exponential backoff; a mail server outage never affects the
+  request that created the alert.
 - The dashboard shell shows a bell with the live unread count (polled once a
   minute), a dropdown feed, per-item read and mark-all-read.
 
 Role rules: all notification endpoints require an active membership.
+
+## Workspace automation and email
+
+**Purpose:** run routine work without anyone watching the screen.
+
+- Settings → **Automation** (`GET/PUT /api/v1/settings/automation`) holds one
+  row per workspace with:
+  - **Scheduled reorder** — enabled flag, supplier and scan interval (minimum
+    5 minutes), plus the last run timestamp.
+  - **Email alerts** — per-category switches for new orders, low stock, unpaid
+    orders and webhook failures.
+  - **Loyalty** — earn rate, redemption switch and point value.
+  Reads return entity defaults when the workspace has never saved the form, so
+  nothing has to be seeded.
+- SMTP is configured once per deployment under `Email` in `appsettings.json`
+  (`Enabled`, `Host`, `Port`, `Username`, `Password`, `From`, `FromName`,
+  `UseSsl`, `PublicBaseUrl`, `DispatchSeconds`, `MaxAttempts`). The panel shows
+  whether it is ready; `POST /api/v1/settings/email/test` (Admin) queues a
+  message to the caller's address.
+- Two background services run with the API: `AutomationScheduler` (signal
+  refresh + auto-reorder) and `EmailDispatcher` (the mail queue). Both do one
+  explicit cycle when driven directly, which is how the integration tests
+  exercise them. Setting `Automation:ScanSeconds` or `Email:DispatchSeconds`
+  to `0` turns the corresponding job off.
+
+Role rules: read automation = Member; change it or send test mail = Admin.
 
 ## Settings, team and audit
 
@@ -298,14 +395,15 @@ Admins. Provisioning is a separate HMAC-authenticated host endpoint.
 
 ## Deliberate gaps
 
-- No recurring invoices, subscriptions, gift cards, loyalty points or
-  marketplace connectors.
-- Reorder drafts are on-demand only; there is no scheduled reorder run and no
-  default supplier per product.
-- Price lists are per customer or customer tag only; there is no standalone
-  tier/volume price list and no FX conversion.
+- No recurring invoices, subscriptions or marketplace connectors. Gift cards
+  and loyalty points are implemented (see above).
+- Scheduled reorder exists but has no default supplier per product and no
+  approval step before an automatic draft is ordered.
+- Price lists are per customer or customer tag with quantity breaks; there is
+  no standalone tier table and no FX conversion.
 - Media uploads are stored on the API host's disk with no CDN or image
   transformation pipeline.
-- No outbound email/SMS, payment gateway or shipping integration.
+- Email is supported through the deployment's SMTP settings; there is no SMS
+  or push channel and no template editor.
 - Integration API keys are read-only and cannot mutate orders, stock or
   payments.

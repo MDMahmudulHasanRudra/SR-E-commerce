@@ -63,3 +63,31 @@ public class AuditLog : WorkspaceEntity
     public string? Details { get; set; }
     public string? CorrelationId { get; set; }
 }
+
+/// <summary>
+/// Per-workspace automation switches: scheduled reorder drafting, which events
+/// are emailed, and how the loyalty programme earns and redeems points.
+/// One row per workspace; reads create it on demand with defaults.
+/// </summary>
+public class WorkspaceAutomation : WorkspaceEntity
+{
+    public bool AutoReorderEnabled { get; set; }
+    /// <summary>Supplier used for automatically generated reorder drafts.</summary>
+    public Guid? AutoReorderSupplierId { get; set; }
+    public int AutoReorderIntervalMinutes { get; set; } = 60;
+    public DateTime? LastAutoReorderAtUtc { get; set; }
+    /// <summary>Last time the scheduler recomputed workspace signals (low stock, unpaid, …).</summary>
+    public DateTime? LastSignalRefreshAtUtc { get; set; }
+
+    public bool EmailNewOrders { get; set; } = true;
+    public bool EmailLowStock { get; set; } = true;
+    public bool EmailUnpaidOrders { get; set; } = true;
+    public bool EmailWebhookFailures { get; set; }
+
+    public bool LoyaltyEnabled { get; set; } = true;
+    /// <summary>Points earned per whole currency unit of grand total.</summary>
+    public decimal LoyaltyEarnRate { get; set; } = 1m;
+    public bool LoyaltyRedemptionEnabled { get; set; } = true;
+    /// <summary>Value of one point when redeemed against an order.</summary>
+    public decimal LoyaltyPointValue { get; set; } = 0.01m;
+}

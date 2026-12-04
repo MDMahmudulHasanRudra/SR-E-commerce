@@ -17,6 +17,8 @@ public static class DependencyInjection
         services.Configure<AuthOptions>(config.GetSection("Auth"));
         services.Configure<IntegrationOptions>(config.GetSection("GetAssist"));
         services.Configure<HostPlatformOptions>(config.GetSection("HostPlatform"));
+        services.Configure<EmailOptions>(config.GetSection("Email"));
+        services.Configure<AutomationOptions>(config.GetSection("Automation"));
 
         services.AddSingleton(sp =>
         {
@@ -73,6 +75,10 @@ public static class DependencyInjection
         services.AddScoped<SettingsService>();
         services.AddScoped<NotificationService>();
         services.AddScoped<MediaService>();
+        services.AddScoped<GiftCardService>();
+        services.AddScoped<LoyaltyService>();
+        services.AddScoped<AutomationService>();
+        services.AddScoped<IEmailSender, SmtpEmailSender>();
         services.AddScoped<ApiKeyService>();
         services.AddScoped<ProvisioningService>();
         services.AddScoped<HostSignInService>();
@@ -86,6 +92,13 @@ public static class DependencyInjection
             client.DefaultRequestHeaders.Add("User-Agent", "Commerce-ERP/1.0");
         });
         services.AddHostedService<OutboxDispatcher>();
+
+        // Email and scheduled automation follow the same singleton + hosted pattern
+        // as the outbox so integration tests can drive one cycle directly.
+        services.AddSingleton<EmailDispatcher>();
+        services.AddHostedService(sp => sp.GetRequiredService<EmailDispatcher>());
+        services.AddSingleton<AutomationScheduler>();
+        services.AddHostedService(sp => sp.GetRequiredService<AutomationScheduler>());
 
         return services;
     }

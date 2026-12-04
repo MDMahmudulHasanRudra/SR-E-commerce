@@ -16,7 +16,8 @@ namespace Commerce.Infrastructure.Services;
 public sealed record OrderLineInput(Guid VariantId, int Quantity);
 public sealed record CreateOrderInput(Guid? CustomerId, string? CustomerName, string? CustomerEmail,
     string? CustomerPhone, IReadOnlyList<OrderLineInput> Items, string? CouponCode, decimal ShippingTotal,
-    string? Notes, string? ShippingAddressJson, string? Source = "standalone", string? ExternalOrderId = null);
+    string? Notes, string? ShippingAddressJson, string? Source = "standalone", string? ExternalOrderId = null,
+    string? GiftCardCode = null, int LoyaltyPointsToRedeem = 0);
 public sealed record ReturnInput(string Reason, decimal RefundAmount, string? ItemsJson = null);
 public sealed record BulkOrderAction(IReadOnlyList<Guid> Ids, string Action);
 
@@ -55,10 +56,12 @@ public sealed class OrderService
     private readonly AuditService _audit;
     private readonly OutboxService _outbox;
     private readonly NotificationService _notifications;
+    private readonly GiftCardService _giftCards;
+    private readonly LoyaltyService _loyalty;
 
     public OrderService(CommerceDbContext db, ITenantContext tenant, PricingService pricing,
         InventoryService inventory, LandedCostService landed, AuditService audit, OutboxService outbox,
-        NotificationService notifications)
+        NotificationService notifications, GiftCardService giftCards, LoyaltyService loyalty)
     {
         _db = db;
         _tenant = tenant;
@@ -68,6 +71,8 @@ public sealed class OrderService
         _audit = audit;
         _outbox = outbox;
         _notifications = notifications;
+        _giftCards = giftCards;
+        _loyalty = loyalty;
     }
 
     public async Task<PagedResult<OrderListItem>> ListAsync(string? search, OrderStatus? status,
@@ -193,14 +198,28 @@ public sealed class OrderService
         if (!string.IsNullOrWhiteSpace(input.CouponCode))
             coupon = await _pricing.ValidateCouponAsync(input.CouponCode, subtotal, ct);
 
+        // The order id is allocated up front so loyalty movements recorded during
+        // checkout can already point at the order they belong to.
+        var orderId = Guid.NewGuid();
+        var loyaltyDiscount = 0m;
+        if (input.LoyaltyPointsToRedeem > 0)
+        {
+            if (customer is null)
+                throw new DomainException(DomainErrors.Validation,
+                    "Choose a customer before redeeming loyalty points.");
+            loyaltyDiscount = await _loyalty.RedeemAsync(customer.Id, input.LoyaltyPointsToRedeem, orderId,
+                "Order discount", ct);
+        }
+
         var offerDiscount = priced.Sum(x => x.Quote.OfferDiscount * x.Line.Quantity);
         var couponDiscount = coupon?.DiscountAmount ?? 0m;
-        var totalDiscount = Money.Round(offerDiscount + couponDiscount);
+        var totalDiscount = Money.Round(offerDiscount + couponDiscount + loyaltyDiscount);
         if (totalDiscount > subtotal) totalDiscount = subtotal;
 
         var now = DateTime.UtcNow;
         var order = new Order
         {
+            Id = orderId,
             TenantId = _db.CurrentTenantId,
             WorkspaceId = _db.CurrentWorkspaceId,
             OrderNumber = await NextOrderNumberAsync(ct),
@@ -265,6 +284,9 @@ public sealed class OrderService
         _db.Orders.Add(order);
         _db.OrderItems.AddRange(items);
 
+        if (!string.IsNullOrWhiteSpace(input.GiftCardCode))
+            await _giftCards.RedeemAsync(order, input.GiftCardCode, customer?.Id, ct);
+
         foreach (var line in input.Items)
         {
             var stock = stocks[line.VariantId];
@@ -313,7 +335,7 @@ public sealed class OrderService
         {
             await _notifications.NotifyWorkspaceAsync("info", $"New order {order.OrderNumber}",
                 $"{order.CustomerName} · {order.GrandTotal:0.00} {order.CurrencyCode}",
-                $"/orders/{order.Id}", $"order-created:{order.Id}", ct);
+                $"/orders/{order.Id}", $"order-created:{order.Id}", "order", ct);
         }
         catch (Exception)
         {
@@ -484,6 +506,9 @@ public sealed class OrderService
                 order.ConfirmedAtUtc = now;
                 if (!await _db.Invoices.AnyAsync(i => i.OrderId == id, ct))
                     await CreateInvoiceAsync(order, ct);
+                if (order.CustomerId is not null)
+                    await _loyalty.AwardAsync(order.CustomerId.Value, order.GrandTotal, order.Id,
+                        order.OrderNumber, ct);
                 await AddEventAsync(order, "confirmed", note ?? "Order confirmed", ct);
                 _outbox.Enqueue("commerce.order.confirmed", order.Id.ToString(), new
                 {

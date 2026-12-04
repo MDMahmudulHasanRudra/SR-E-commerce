@@ -31,3 +31,29 @@ public sealed class HostPlatformOptions
     public string? OidcClientId { get; set; }
     public string? OidcAudience { get; set; }
 }
+
+/// <summary>Deployment-wide outbound SMTP. Per-workspace switches live on <c>WorkspaceAutomation</c>.</summary>
+public sealed class EmailOptions
+{
+    public bool Enabled { get; set; }
+    public string Host { get; set; } = string.Empty;
+    public int Port { get; set; } = 587;
+    public string Username { get; set; } = string.Empty;
+    public string Password { get; set; } = string.Empty;
+    public string From { get; set; } = string.Empty;
+    public string FromName { get; set; } = "Commerce";
+    public bool UseSsl { get; set; } = true;
+    /// <summary>Public origin of the dashboard, used to build absolute links in email bodies.</summary>
+    public string PublicBaseUrl { get; set; } = "http://localhost:3000";
+    public int DispatchSeconds { get; set; } = 30;
+    public int MaxAttempts { get; set; } = 5;
+
+    public bool IsConfigured => Enabled && !string.IsNullOrWhiteSpace(Host) && !string.IsNullOrWhiteSpace(From);
+}
+
+/// <summary>Background scheduling knobs (auto-reorder scanning).</summary>
+public sealed class AutomationOptions
+{
+    /// <summary>How often the scheduler looks for due workspaces. 0 disables the jobs.</summary>
+    public int ScanSeconds { get; set; } = 120;
+}

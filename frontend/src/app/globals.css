@@ -351,3 +351,40 @@ button {
     display: none !important;
   }
 }
+
+/* ------------------------------------------------- Mobile & installed app
+   Guards that make the dashboard behave like a native app on a phone. They
+   only fix browser defaults and clear device chrome — never design tokens. */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  /* Clear notches and home indicators when installed with viewport-fit=cover. */
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+button,
+a,
+label,
+[role="button"],
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  /* Removes the 300ms double-tap delay without disabling pinch zoom. */
+  touch-action: manipulation;
+}
+
+/* iOS zooms any field below 16px. Fields keep the design-system height while
+   reading at a comfortable size on a phone. */
+@media (max-width: 640px) {
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
