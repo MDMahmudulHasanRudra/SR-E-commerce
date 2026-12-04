@@ -43,11 +43,29 @@ services:
       Seed__DemoEmail: ${SEED_DEMO_EMAIL:-admin@commerce.local}
       Seed__DemoPassword: ${SEED_DEMO_PASSWORD:-admin@123#}
       RateLimiting__Enabled: "true"
+      # Outbound SMTP for workspace alert emails (Settings → Automation).
+      # Leave EMAIL_ENABLED=false to keep the in-app inbox only.
+      Email__Enabled: ${EMAIL_ENABLED:-false}
+      Email__Host: ${EMAIL_HOST:-}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__Username: ${EMAIL_USERNAME:-}
+      Email__Password: ${EMAIL_PASSWORD:-}
+      Email__From: ${EMAIL_FROM:-}
+      Email__FromName: ${EMAIL_FROM_NAME:-Commerce}
+      Email__UseSsl: ${EMAIL_USE_SSL:-true}
+      Email__PublicBaseUrl: ${APP_ORIGIN:-http://localhost:3000}
+      Email__DispatchSeconds: ${EMAIL_DISPATCH_SECONDS:-30}
+      Email__MaxAttempts: ${EMAIL_MAX_ATTEMPTS:-5}
+      # Background signal refresh + scheduled reorder drafting (0 disables).
+      Automation__ScanSeconds: ${AUTOMATION_SCAN_SECONDS:-120}
     depends_on:
       db:
         condition: service_healthy
     ports:
       - "5250:8080"
+    volumes:
+      # Uploaded product images live outside the image so they survive rebuilds.
+      - commerce-media:/app/App_Data/media
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health/live"]
       interval: 10s
@@ -75,3 +93,4 @@ services:
 
 volumes:
   commerce-db:
+  commerce-media:

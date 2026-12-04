@@ -961,6 +961,9 @@ namespace Commerce.Infrastructure.Migrations
                     b.Property<DateTime?>("LastAutoReorderAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("LastSignalRefreshAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<decimal>("LoyaltyEarnRate")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");

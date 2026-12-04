@@ -24,5 +24,12 @@ EXPOSE 8080
 
 COPY --from=build /app/publish ./
 
+# The API writes uploaded images to Media:RootPath (App_Data/media) at startup,
+# but the container runs as the unprivileged $APP_UID user while /app is owned
+# by root. Create the media root with the right ownership so the process can
+# start, and let a named volume inherit it for persistence across rebuilds.
+RUN mkdir -p /app/App_Data/media \
+    && chown -R $APP_UID /app/App_Data
+
 USER $APP_UID
 ENTRYPOINT ["dotnet", "Commerce.Api.dll"]
